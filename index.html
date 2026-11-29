@@ -89,6 +89,7 @@ input[type=number]{width:96px;text-align:center}
 .set{border-top:1px solid var(--line);padding-top:12px;min-width:0;display:flex;flex-direction:column;gap:8px}
 .set label.check{min-height:44px}
 .pct{color:var(--muted);font-variant-numeric:tabular-nums}
+.volrow{display:flex;align-items:center;gap:10px}.volrow input{flex:1;min-width:0}.volrow .pct{min-width:44px;text-align:right}
 .ring{position:relative;width:190px;height:190px;margin:0 auto}
 .ring svg{position:absolute;inset:0;width:100%;height:100%}
 .ring circle{fill:none;stroke-width:6;stroke:var(--line)}
@@ -234,10 +235,9 @@ function viewToday(){
      :`<div class="set"><p class="muted center">Bell. Tap a bowl to hear it.</p>
        <button class="bigbowl" id="ring" aria-label="Ring the ${bw[1]} bowl">${art(bw[0],150)}</button>
        <div class="bowlrow" role="group" aria-label="Choose a bowl">${BOWLS.map(b=>`${b[0]===CRYSTAL?'<i class="div" aria-hidden="true"></i>':''}<button class="tile" data-bowl="${b[0]}" aria-pressed="${S.bowl===b[0]}">${art(b[0],62,true)}<span>${b[1]}</span></button>`).join('')}</div>
-       <p class="muted center" id="bowl-detail">${bw[2]}</p></div>
+       <p class="muted center" id="bowl-detail">${bw[2]}</p>
+       <div class="volrow"><label for="vol" class="muted">Volume</label><input type="range" id="vol" min="5" max="100" step="1" value="${S.vol}"><span class="pct" id="vol-out">${S.vol}%</span></div></div>
       <div class="set"><p class="eyebrow">Bell settings</p>
-       <div class="field"><label for="vol">Bell volume</label><span class="pct" id="vol-out">${S.vol}%</span></div>
-       <input type="range" id="vol" min="5" max="100" step="5" value="${S.vol}">
        <div class="field"><label for="strikes">Start and end bell</label><select id="strikes"><option value="1">One strike</option><option value="3"${S.strikes===3?' selected':''}>Three strikes</option></select></div>
        <label class="check" for="startbell"><input type="checkbox" id="startbell" ${S.startBell?'checked':''}>Ring at the start</label></div>
       <button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin practice</button>
@@ -313,7 +313,8 @@ function fade(a){const k=a.k,stop=()=>{if(a.k!==k)return;try{a.pause();a.current
     try{if(a.k!==k){clearInterval(iv);return;}a.volume=Math.max(0,b*v);}catch(e){clearInterval(iv);return;}
     if(v<=0){clearInterval(iv);stop();}},FADE/10);}
 // One ring for the student to hear a bowl or the volume. The ring before it is faded so taps do not pile up.
-function preview(bowl){if(prev)fade(prev);prev=strike(bowl);}
+// With short set, the ring is faded after eight seconds, as Still does when the volume is tried.
+function preview(bowl,short){if(prev)fade(prev);const a=prev=strike(bowl),k=a.k;if(short)setTimeout(()=>{if(a.k===k&&!T)fade(a);},8000);}
 
 // Screen Wake Lock stops the phone from dimming and locking. The browser drops it whenever the page is hidden, so it is asked for again on return.
 const QUIET=()=>noWake?'This phone may lock its screen during practice, and the bells stop when it locks. Touch the screen now and then, or lengthen the screen lock time in your phone settings.':'Keep this screen open. The bells may not ring if the phone is locked.';
@@ -497,10 +498,13 @@ function field(e){
   else if(id==='journal')S.journal[S.day]=t.value;
   else if(id==='shared')S.shared=t.checked;
   else if(id==='fast')S.fast=t.checked;
-  else if(id==='s-range'||id==='s-type'){setSingle(t.value,id);if(done&&id==='s-type')t.value=S.single;} // on leaving the box, tidy what was typed (empty, 0, over 600)
+  else if(id==='s-range'||id==='s-type'){setSingle(t.value,id);if(!done&&id==='s-range')return; // the minutes slider is saved when the finger lifts, not on every step
+    if(done&&id==='s-type')t.value=S.single;} // on leaving the box, tidy what was typed (empty, 0, over 600)
   else if(id==='every')S.every=Number(t.value)||0;
-  else if(id==='vol'){S.vol=Math.max(5,Math.min(100,Number(t.value)||50));document.getElementById('vol-out').textContent=S.vol+'%';
-    if(done)preview(S.bowl);} // rings when the finger lifts, at the new level, while the ring before it fades away underneath
+  else if(id==='vol'){ // as in Still: while the thumb is dragged only the number changes; nothing is saved or rung until the finger lifts
+    const v=Math.max(5,Math.min(100,Math.round((Number(t.value)||50)/5)*5));document.getElementById('vol-out').textContent=v+'%';
+    if(!done)return;
+    S.vol=v;t.value=v;preview(S.bowl,true);} // snaps to the nearest 5, then one short ring at the new level while the ring before it fades away
   else if(id==='strikes')S.strikes=t.value==='3'?3:1;
   else if(id==='startbell')S.startBell=t.checked;
   else return;
