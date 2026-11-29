@@ -1,0 +1,514 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Samasti Sadhana</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600&display=swap">
+<style>
+/* Layout: one narrow phone column, three views (Today, Journey, Cohort) switched by a tab row. Colours and type follow the Samasti website. */
+:root{
+  --bg:#FDFAF6; --surface:#FFFFFF; --ink:#1C1A17; --muted:#5A554C; --line:#E6DED3;
+  --coral:#BE6E53; --coral-deep:#924032; --on-coral:#FFFFFF; --soft:#F5EBE3; --done:#6F7F5E;
+  --sans:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#191613; --surface:#221E1A; --ink:#F3EDE4; --muted:#B5AC9E; --line:#3A342D;
+    --coral:#D48A70; --coral-deep:#E3A48C; --on-coral:#1C1A17; --soft:#2E2620; --done:#9DAE8A; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#191613; --surface:#221E1A; --ink:#F3EDE4; --muted:#B5AC9E; --line:#3A342D;
+  --coral:#D48A70; --coral-deep:#E3A48C; --on-coral:#1C1A17; --soft:#2E2620; --done:#9DAE8A; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;font-weight:400;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+#app{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.brand{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:12px}
+.tabs button{font:inherit;font-weight:500;border:0;background:transparent;color:var(--muted);padding:10px 0;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"],.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+.tabs.two{grid-template-columns:1fr 1fr}
+.tabs.two button{min-height:44px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--coral-deep);font-weight:500}
+h1{font-size:44px;line-height:1;font-weight:300;margin:6px 0 0;letter-spacing:-.02em}
+h1 span{font-size:18px;color:var(--muted);letter-spacing:0}
+h2{font-size:18px;font-weight:500;margin:0}
+p{margin:0}
+.muted{color:var(--muted);font-size:14px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.prompt{font-size:19px;line-height:1.4;font-weight:300;text-wrap:balance}
+.notice{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}
+.seg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.seg:first-of-type{border-top:0}
+.seg div{min-width:0}
+.seg small{display:block;color:var(--muted);font-size:13px}
+.step{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.step button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:18px;cursor:pointer;line-height:1}
+.step b{min-width:52px;text-align:center;font-weight:500}
+.total{display:flex;justify-content:space-between;font-weight:500;border-top:1px solid var(--line);padding-top:12px;font-variant-numeric:tabular-nums}
+.primary{font:inherit;font-weight:500;background:var(--coral-deep);color:var(--on-coral);border:0;border-radius:12px;padding:14px;cursor:pointer;width:100%}
+.primary[disabled]{opacity:.45;cursor:default}
+.ghost{font:inherit;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.donebadge{color:var(--done);font-weight:500}
+input[type=text],textarea{font:inherit;width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px}
+textarea{min-height:96px;resize:vertical}
+label.check{display:flex;gap:10px;align-items:center}
+label.check input{width:20px;height:20px;accent-color:var(--coral-deep)}
+.phase{display:flex;flex-direction:column;gap:8px}
+.phase header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.cell{aspect-ratio:1;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cell.done{background:var(--coral);border-color:var(--coral);color:var(--on-coral)}
+.cell.today{border:2px solid var(--coral-deep);color:var(--ink);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:26px;font-weight:300;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.rules{padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+.member{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.member:first-of-type{border-top:0}
+.member .name{font-weight:500;min-width:0;overflow-wrap:anywhere}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--coral);border-radius:4px}
+.member .d{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid var(--muted);margin-right:5px}
+.dot.on{background:var(--done);border-color:var(--done)}
+.demo{border:1px dashed var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.demo .row{display:flex;gap:8px;flex-wrap:wrap}
+/* Guided timer: bowl chooser in the Practice card, and the running view that replaces Today while the timer is on. */
+.ghost[disabled]{opacity:.45;cursor:default}
+.art{display:block;margin:0 auto;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25))}
+.bigbowl{display:block;margin:0 auto;padding:6px;border:0;background:transparent;border-radius:50%;cursor:pointer}
+.bowlrow{position:relative;max-width:100%;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.tile{flex:0 0 auto;font:inherit;font-size:13px;font-weight:500;color:var(--muted);background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:8px 8px 6px;min-width:80px;min-height:44px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tile[aria-pressed="true"]{background:var(--soft);border-color:var(--coral-deep);color:var(--ink)}
+.bowlrow .div{flex:0 0 1px;align-self:center;height:56px;background:var(--line);margin:0 4px}
+.center{text-align:center}
+.big{font-size:72px;line-height:1;font-weight:300;text-align:center;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big b{font-weight:300}
+.big span{display:block;font-size:14px;color:var(--muted);letter-spacing:0;line-height:1.5}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--coral-deep);cursor:pointer}
+input[type=number],select{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;min-height:44px}
+input[type=number]{width:96px;text-align:center}
+.field{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.field label{min-width:0}
+.set{border-top:1px solid var(--line);padding-top:12px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.set label.check{min-height:44px}
+.pct{color:var(--muted);font-variant-numeric:tabular-nums}
+.ring{position:relative;width:190px;height:190px;margin:0 auto}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.ring circle{fill:none;stroke-width:6;stroke:var(--line)}
+.ring #t-ring{stroke:var(--coral);stroke-linecap:round}
+.ring img{position:absolute;inset:0;margin:auto}
+h1.part{font-size:36px;line-height:1.1;margin-bottom:6px}
+.clock{font-size:76px;line-height:1;font-weight:300;text-align:center;letter-spacing:-.02em;font-variant-numeric:tabular-nums;padding:12px 0 4px}
+.run{text-align:center}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair .ghost,.stack>.ghost{border-radius:12px;min-height:48px}
+.quiet{font-size:13px;color:var(--muted);text-align:center}
+details.credits{font-size:13px;color:var(--muted)}
+details.credits summary{cursor:pointer;padding:12px 0}
+details.credits div{display:flex;flex-direction:column;gap:10px}
+</style>
+
+<div id="app"></div>
+
+<script>
+const PROMPTS=[
+`Show us your practice space at home. Where will you be for the next 40 days? It doesn't need to be pretty. It needs to be yours.`,
+`What was the hardest part about getting on your mat today? Name it. Then tell us you did it anyway.`,
+`Something from Bali came back to you today during practice. A sound, a smell, the humidity, a voice. What was it?`,
+`What's one thing you learned in training that you didn't fully understand until you tried to practice it alone?`,
+`Has anyone in your life noticed something different about you since you came back? What did they say? Were they right?`,
+`What did you want to skip today? The whole practice? A specific pose? The share? Did you do it anyway?`,
+`One week. Describe today's practice in exactly three words.`,
+`What's the gap between who you were on the last day of training and who you are right now, sitting at home?`,
+`What are you holding onto that the practice is asking you to let go of? You don't have to let go today. Just name it.`,
+`Ten days. What has this commitment cost you so far? What has it given you? Be specific.`,
+`Teach something this week. Even if it's one pose to a friend, your partner, your dog. What happened when you opened your mouth to instruct?`,
+`What's one cue or phrase from your training that you keep returning to? Why does it stick?`,
+`Film yourself practicing one sequence. Watch it back. What do you see that you didn't feel?`,
+`What's the difference between practicing for yourself and practicing because you know you'll share it? Be honest about that tension.`,
+`Halfway through Phase 2. What question about yoga or teaching do you still not know how to answer?`,
+`Everyone has a pose or a practice they avoid. What's yours? Do it today. Tell us what happened.`,
+`Record yourself teaching one pose. Just your voice. Listen back. What do you hear? Confidence? Nerves? Your teacher's voice?`,
+`Something your lead trainer said in Bali that you understood one way then. You understand it differently now. What was it?`,
+`Where is your edge today? Not just physically. Mentally, emotionally, in your teaching, in your life.`,
+`Halfway done. Are you the same person who started this Sadhana? Write to the Day 1 version of yourself.`,
+`Today, stop trying so hard. Let the practice be easy. What happened when you took the effort out?`,
+`What is the practice teaching you that you never asked to learn?`,
+`Don't describe the whole practice today. Just one moment. One breath, one sensation, one second of stillness.`,
+`How would you teach differently today compared to Day 1 of this Sadhana? Something has shifted in your understanding. What is it?`,
+`Twenty five days of showing up. Name something you're grateful for that you couldn't have been grateful for before this process.`,
+`Let it be messy today. Imperfect practice. Imperfect post. Show us what "not polished" looks like and why that matters.`,
+`What does surrender actually feel like in your body? Not the concept. The physical sensation.`,
+`Who are you practicing for? Yourself? Your future students? Someone specific? The answer might have changed since Day 1.`,
+`What has 29 days of daily discipline revealed about your relationship with commitment?`,
+`Thirty days. Write a letter to the version of you who was afraid to start this.`,
+`What kind of teacher are you becoming? Not the one you planned to be. The one that's actually emerging.`,
+`Teach something today to someone who has never done yoga. One breath technique, one pose, one concept. Film it or tell us about it.`,
+`What will you carry forward after Day 40? What will you leave behind? Not everything from this Sadhana needs to continue.`,
+`Side by side. Your practice on Day 1 versus your practice now. Show us or describe the difference.`,
+`If you could go back to the first morning of teacher training in Bali, knowing what you know now, what would you tell that person?`,
+`What does yoga mean to you now? Not the textbook answer. Not what you'd put on a website. Your real, honest answer.`,
+`Share one thing that scared you during this process. The practice, the posting, the vulnerability, the discipline.`,
+`Practice in complete silence today. No music, no guided audio. Just you and the room. What came up?`,
+`Tomorrow is your last day. Anything left unsaid? Say it now.`,
+`You did it. 40 days. Who are you now?`];
+const PHASES=[
+ {n:'Tapas',s:'Keeping the fire',from:1},
+ {n:'Svadhyaya',s:'Self study',from:11},
+ {n:'Ishvara Pranidhana',s:'Surrender',from:21},
+ {n:'Sankalpa',s:'Integration',from:31}];
+const SEGS=[
+ ['opening','Opening','Three rounds of Om and your intention',3,'Seated. Three rounds of Om. Set your intention for the day.'],
+ ['pran','Pranayama','Three part breath',7,'Seated Mahayoga Pranayama, the three part breath.'],
+ ['asana','Asana','Your practice card or your own sequence',15,'Your practice card sequence, or your own sequence using what you learned in training.'],
+ ['sav','Savasana','Complete stillness',3,'Complete stillness. Let the practice integrate.'],
+ ['med','Meditation','Centering in the heart',5,'The three part technique. Centre in the heart, in the feeling of I. Pause briefly after each inhalation and each exhalation. Now and then ask: Who am I?'],
+ ['closing','Closing','Gratitude and dedication',2,'Gratitude. Dedication of merit. Close the container.']]; // the fifth item is the Student Guide wording shown on the timer screen
+const COHORT=[['Maya',17,true],['Jonas',16,false],['Priya',17,true],['Lena',11,true],['Tom',14,false],['Aiko',17,true]];
+const MIN_FULL=30, MIN_SHORT=10;
+// The 11 singing bowls from Still: id, name, detail line. The file names are sounds/bowl_<id>.m4a and photos/photo_<id>.png. The crystal bowls start at Frost.
+const BOWLS=[
+ ['deep','Deep','11 inch bowl, very low. Rings 16 s'],
+ ['full','Full','Large bowl, soft mallet. Rings 22 s'],
+ ['rich','Rich','Low bowl with shimmering overtones. Rings 22 s'],
+ ['clear','Clear','Low bowl, crisp strike. Rings 15 s'],
+ ['bright','Bright','Large bowl, firm strike. Rings 10 s'],
+ ['gentle','Gentle','Small bowl, soft tone. Rings 13 s'],
+ ['light','Light','4.5 inch bowl, high and airy. Rings 23 s'],
+ ['frost','Frost','14 inch frosted crystal, sung around the rim. Rings 30 s'],
+ ['pure','Pure','Large crystal bowl, single strike. Rings 28 s'],
+ ['glow','Glow','Crystal bowl in C, soft strike. Rings 20 s'],
+ ['shimmer','Shimmer','12 inch crystal bowl, high and pulsing. Rings 15 s']];
+const CRYSTAL='frost', EVERY=[1,2,5,10,15,20,30];
+
+function fresh(){const plan={};SEGS.forEach(s=>plan[s[0]]=s[3]);
+  return {tab:'today',day:16,cal:16,extra:0,missRun:0,done:false,shared:false,sankalpa:'',journal:{},plan,msg:'',bowl:'full',fast:false,minutes:{},
+    mode:'guided',single:30,every:0,vol:50,strikes:1,startBell:true};} // mode is guided or single; single and every are minutes; vol is a percentage
+let S=fresh();
+try{const raw=localStorage.getItem('sadhana-proto');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
+if(!BOWLS.some(b=>b[0]===S.bowl))S.bowl='full';
+function save(){try{localStorage.setItem('sadhana-proto',JSON.stringify(S));}catch(e){}}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const total=()=>SEGS.reduce((a,s)=>a+S.plan[s[0]],0);
+const planned=()=>S.mode==='single'?S.single:total(); // minutes the student is about to practise
+const kindOf=t=>t>=MIN_FULL?'full':t>=MIN_SHORT?'short':'none';
+const HINT={full:'',short:'<p class="muted">This is below the 30 minute minimum. It counts only as a short practice for a travel, sick or hard day.</p>',
+  none:'<p class="muted">A practice needs at least 10 minutes to count.</p>'};
+const logText=k=>k==='short'?'I did a short practice without the timer':'I practised without the timer';
+const bowlOf=id=>BOWLS.find(b=>b[0]===id)||BOWLS[1];
+const art=(id,px,lazy)=>`<img class="art" src="photos/photo_${id}.png" alt="" width="${px}" height="${px}"${lazy?' loading="lazy"':''}>`;
+const phaseOf=d=>PHASES[Math.min(3,Math.floor((d-1)/10))];
+
+function nextMorning(){
+  if(S.day>40)return;
+  if(S.done){
+    S.msg=`Day ${S.day} is complete.`; S.day++; S.missRun=0;
+    if(S.day>40)S.msg='';
+  }else{
+    S.missRun++;
+    if(S.missRun===1){S.extra++;S.msg=`You missed a day. Day ${S.day} stays open and one day is added at the end.`;}
+    else if(S.missRun===2){const p=phaseOf(S.day);S.day=p.from;Object.keys(S.minutes).forEach(d=>{if(d>=p.from)delete S.minutes[d];});S.msg=`You missed two days in a row. The ${p.n} phase starts again from Day ${p.from}.`;}
+    else{S.day=1;S.extra=0;S.minutes={};S.msg='You missed three days in a row. The sadhana starts again from Day 1.';}
+  }
+  S.done=false;S.shared=false;S.cal++;
+}
+
+function viewToday(){
+  if(S.day>40)return `<div><p class="eyebrow">Complete</p><h1>40 days</h1></div>
+   <div class="card"><p class="prompt">You did it. Who are you now?</p>
+   <p class="muted">It took you ${S.cal-1} calendar days. The real app could invite the student to the next programme here.</p></div>`+demo();
+  const p=phaseOf(S.day), pi=PHASES.indexOf(p)+1, one=S.mode==='single', kind=kindOf(planned()), bw=bowlOf(S.bowl);
+  return `<div><p class="eyebrow">Phase ${pi} · ${p.n} · ${p.s}</p><h1>Day ${S.day} <span>of 40</span></h1></div>
+  ${S.msg?`<p class="notice">${esc(S.msg)}</p>`:''}
+  <div class="card"><p class="eyebrow">This morning's prompt</p><p class="prompt">${esc(PROMPTS[S.day-1])}</p></div>
+  <div class="card"><h2>My sankalpa</h2>
+   <input type="text" id="sankalpa" placeholder="I trust my own voice." value="${esc(S.sankalpa)}"></div>
+  <div class="card"><h2>Practice</h2>
+   <div class="tabs two" role="group" aria-label="Way to practise">${[['guided','Guided practice'],['single','Single timer']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${S.mode===m[0]}">${m[1]}</button>`).join('')}</div>
+   ${one?`<p class="big"><b id="s-num">${S.single}</b><span id="s-unit">${S.single===1?'minute':'minutes'}</span></p>
+    <input type="range" id="s-range" min="1" max="60" step="1" value="${Math.min(S.single,60)}" aria-label="Minutes of practice">
+    <div class="field"><label for="s-type">Or type the minutes, up to 600</label><input type="number" id="s-type" min="1" max="600" step="1" inputmode="numeric" value="${S.single}"></div>
+    <div class="field"><label for="every">Bell during the practice</label><select id="every"><option value="0">Off</option>${EVERY.map(m=>`<option value="${m}"${S.every===m?' selected':''}>Every ${m} min</option>`).join('')}</select></div>`
+   :`<div>${SEGS.map(s=>`<div class="seg"><div>${s[1]}<small>${s[2]}</small></div>
+     <div class="step"><button data-seg="${s[0]}" data-d="-1" aria-label="Less ${s[1]}">−</button><b>${S.plan[s[0]]} min</b><button data-seg="${s[0]}" data-d="1" aria-label="More ${s[1]}">+</button></div></div>`).join('')}</div>
+   <div class="total"><span>Total</span><span>${total()} min</span></div>`}
+   <div id="hint">${HINT[kind]}</div>
+   ${S.done?'<p class="donebadge">Practice logged for today.</p>'
+     :`<div class="set"><p class="muted center">Bell. Tap a bowl to hear it.</p>
+       <button class="bigbowl" id="ring" aria-label="Ring the ${bw[1]} bowl">${art(bw[0],150)}</button>
+       <div class="bowlrow" role="group" aria-label="Choose a bowl">${BOWLS.map(b=>`${b[0]===CRYSTAL?'<i class="div" aria-hidden="true"></i>':''}<button class="tile" data-bowl="${b[0]}" aria-pressed="${S.bowl===b[0]}">${art(b[0],62,true)}<span>${b[1]}</span></button>`).join('')}</div>
+       <p class="muted center" id="bowl-detail">${bw[2]}</p></div>
+      <div class="set"><p class="eyebrow">Bell settings</p>
+       <div class="field"><label for="vol">Bell volume</label><span class="pct" id="vol-out">${S.vol}%</span></div>
+       <input type="range" id="vol" min="5" max="100" step="5" value="${S.vol}">
+       <div class="field"><label for="strikes">Start and end bell</label><select id="strikes"><option value="1">One strike</option><option value="3"${S.strikes===3?' selected':''}>Three strikes</option></select></div>
+       <label class="check" for="startbell"><input type="checkbox" id="startbell" ${S.startBell?'checked':''}>Ring at the start</label></div>
+      <button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin practice</button>
+      <button class="ghost" id="log" ${kind==='none'?'disabled':''}>${logText(kind)}</button>`}
+  </div>
+  <div class="card"><h2>Reflect</h2><p class="muted">This journal is yours alone. It is kept only on this phone. Samasti cannot see it, and neither can your cohort.</p>
+   <textarea id="journal" placeholder="Three to five sentences about what the practice is surfacing.">${esc(S.journal[S.day]||'')}</textarea>
+   <button class="ghost" id="jdl">Download my journal</button><p class="muted" id="jnote">Saves every entry so far as a text file. Download it now and then, so you still have it if you change phones.</p></div>
+  <div class="card"><label class="check" for="shared"><input type="checkbox" id="shared" ${S.shared?'checked':''}>I shared in the cohort group today.</label></div>`+demo();
+}
+// The whole journal as plain text, one entry per day with that day's prompt above it.
+function journalText(){
+  const days=Object.keys(S.journal).map(Number).filter(d=>(S.journal[d]||'').trim()).sort((a,b)=>a-b);
+  if(!days.length)return '';
+  return ['My 40 Day Sadhana journal','Samasti Yoga',S.sankalpa.trim()?'\nMy sankalpa: '+S.sankalpa.trim():'',
+    ...days.map(d=>`\nDay ${d}, ${phaseOf(d).n}\n${PROMPTS[d-1]}\n\n${S.journal[d].trim()}`)].filter(x=>x!=='').join('\n')+'\n';
+}
+// On a phone the share sheet opens, so the file can go to Files, Notes or an email. On a computer the file is simply downloaded.
+async function downloadJournal(){
+  const t=journalText(),note=document.getElementById('jnote'),name='sadhana-journal.txt';
+  if(!t){if(note)note.textContent='There is nothing to download yet. Write your first entry above.';return;}
+  try{const f=new File([t],name,{type:'text/plain'});
+    if(navigator.maxTouchPoints>0&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My Sadhana journal'});return;}
+  }catch(e){if(e&&e.name==='AbortError')return;} // the student closed the share sheet; anything else falls through to a plain download
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  if(note)note.textContent='Your journal was saved as '+name+'.';
+}
+function demo(){return `<div class="demo"><p class="muted"><strong>Prototype controls.</strong> Time is simulated here. Go to the next morning without logging to see what a missed day does.</p>
+  <div class="row"><button class="ghost" id="next">Go to next morning</button><button class="ghost" id="reset">Start over</button></div>
+  <label class="check" for="fast"><input type="checkbox" id="fast" ${S.fast?'checked':''}>Test speed: one minute passes in one second</label></div>`;}
+
+/* ---- Guided timer with bells. Its runtime state lives in T and is never saved, so a reload returns to the normal Today view. ---- */
+const LATE=10000; // a bell that is more than 10 s overdue (tab asleep, phone locked) is skipped instead of ringing late
+let T=null, wake=null, wantWake=false, noWake=false, ac=null, gain=null, prev=null, seq=0; const pool={};
+const mins=n=>n+(n===1?' minute':' minutes');
+const vol=()=>Math.max(.05,Math.min(1,(Number(S.vol)||50)/100));
+
+// iPhone ignores audio.volume. So when the page is online, every player is sent through one shared volume control (a Web Audio gain node).
+// Opened by double click (file://) the browser mutes players wired up that way, so there the plain audio.volume is used instead.
+const WA=/^https?:$/.test(location.protocol)&&(window.AudioContext||window.webkitAudioContext);
+function audioOn(){ // must be called inside a tap
+  if(!WA)return;
+  try{if(!ac){const c=new WA(),g=c.createGain();g.connect(c.destination);ac=c;gain=g;}
+    if(ac.state!=='running'){const p=ac.resume();if(p&&p.catch)p.catch(()=>{});}
+    gain.gain.value=vol();}catch(e){}
+}
+// iPhone Safari only plays sound after a tap. So inside the tap, four players for the chosen bowl are started muted and stopped again; later timed strikes may then play.
+// Players are made only for a bowl that has been tapped or chosen, so the other recordings are never downloaded.
+function unlock(bowl){
+  audioOn();
+  if(pool[bowl])return;
+  pool[bowl]=Array.from({length:4},()=>{const a=new Audio('sounds/bowl_'+bowl+'.m4a');a.preload='auto';a.muted=true;
+    if(gain)try{ac.createMediaElementSource(a).connect(gain);a.wa=true;}catch(e){} // once per player; if it fails the player still sounds directly
+    try{const p=a.play();if(p&&p.then)p.then(()=>{if(a.muted){a.pause();a.currentTime=0;a.muted=false;}}).catch(()=>{a.muted=false;});}catch(e){a.muted=false;}
+    return a;});
+  pool[bowl].n=0;
+}
+function strike(bowl){
+  unlock(bowl);const list=pool[bowl],a=list[list.n++%list.length];a.k=++seq;
+  try{a.muted=false;a.volume=a.wa?1:vol();a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+  return a;
+}
+// Softens an earlier strike as the next one lands, from the chosen volume down, then puts the volume back. iPhone ignores volume changes, so there the strikes simply ring over each other.
+function fade(a){const k=a.k,b=a.volume;let v=1;const iv=setInterval(()=>{v-=.1;
+  try{if(a.k!==k){clearInterval(iv);return;} // struck again since, so leave it alone
+    a.volume=Math.max(0,b*v);if(a.volume===1){clearInterval(iv);return;}}catch(e){clearInterval(iv);return;}
+  if(v<=0){clearInterval(iv);try{a.pause();a.volume=b;}catch(e){}}},100);}
+// One ring for the student to hear a bowl or the volume. The ring before it is faded so taps do not pile up.
+function preview(bowl){if(prev)fade(prev);prev=strike(bowl);}
+
+// Screen Wake Lock stops the phone from dimming and locking. The browser drops it whenever the page is hidden, so it is asked for again on return.
+const QUIET=()=>noWake?'This phone may lock its screen during practice, and the bells stop when it locks. Touch the screen now and then, or set Auto Lock to Never in Settings.':'Keep this screen open. The bells may not ring if the phone is locked.';
+function wakeFailed(){noWake=true;const q=document.getElementById('t-quiet');if(q)q.textContent=QUIET();}
+async function wakeOn(){wantWake=true;if(!('wakeLock' in navigator)){wakeFailed();return;}try{if(!wake){const w=await navigator.wakeLock.request('screen');noWake=false;
+  if(!wantWake||wake){w.release().catch(()=>{});return;} // the timer ended while the browser was still answering
+  wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null;});}}catch(e){wakeFailed();}}
+function wakeOff(){wantWake=false;try{if(wake){const p=wake.release();if(p&&p.catch)p.catch(()=>{});}}catch(e){}wake=null;}
+
+// Time is never counted tick by tick. Elapsed time is always worked out from the clock, with paused time taken out by moving startAt forward on resume.
+const elapsed=()=>(T.pausedAt||Date.now())-T.startAt;
+function partAt(el){let i=0,from=0;while(i<T.parts.length-1&&el>=from+T.parts[i].ms){from+=T.parts[i].ms;i++;}return {i,from};}
+function logDay(m){S.done=true;S.msg='';S.minutes[S.day]=m;}
+function begin(){
+  const u=S.fast?1000:60000; // length of one plan minute in milliseconds
+  const one=S.mode==='single', n=S.strikes===3?3:1;
+  // The single timer is the same engine with one part, plus a bell every so many minutes.
+  const parts=one?[{name:'Practice',desc:'',ms:S.single*u}]:SEGS.filter(s=>S.plan[s[0]]>0).map(s=>({name:s[1],desc:s[4],ms:S.plan[s[0]]*u}));
+  if(!parts.length)return;
+  T={u,parts,one,total:parts.reduce((a,p)=>a+p.ms,0),bowl:S.bowl,startAt:Date.now(),pausedAt:null,i:0,state:'run',mins:0,
+    strikes:n,bells:S.startBell?n:0,nextBell:0,every:one?S.every*u:0,rung:0};
+  if(prev){fade(prev);prev=null;}
+  unlock(T.bowl); // inside the tap, so later bells may play even when the start bell is off
+  bells(Date.now());wakeOn();T.iv=setInterval(tick,250);
+}
+// Start and closing strikes: each one is due 3.5 s after the one before, so they can never pile up.
+function bells(now){
+  if(!T.bells||now<T.nextBell)return;
+  T.bells--;T.nextBell=now+3500;const a=strike(T.bowl);if(T.bells)setTimeout(()=>fade(a),2700);
+}
+function resume(){T.startAt+=Date.now()-T.pausedAt;T.pausedAt=null;T.state='run';wakeOn();clearInterval(T.iv);T.iv=setInterval(tick,250);}
+function finish(late){
+  T.pausedAt=T.startAt+T.total;T.state='done';T.mins=Math.round(T.total/T.u);logDay(T.mins);wakeOff();
+  T.bells=late?0:T.strikes;T.nextBell=0;render();tick();
+}
+function endEarly(){
+  if(!T.pausedAt)T.pausedAt=Date.now();
+  clearInterval(T.iv);wakeOff();T.bells=0;
+  T.mins=Math.floor(Math.min(elapsed(),T.total)/T.u); // whole plan minutes practised, paused time left out
+  T.state=T.mins>=MIN_SHORT?'ask':'none'; // never logged without asking, so a slip of the finger on End can be undone
+}
+function tick(){
+  if(!T)return;bells(Date.now());
+  if(T.state==='done'){if(!T.bells)clearInterval(T.iv);return;} // nothing left to do once the closing bells have rung
+  if(T.state!=='run')return;
+  const el=elapsed();
+  if(el>=T.total){finish(el-T.total>LATE);return;}
+  // Bell during a single timer. Skipped when it is overdue, or when under 15 seconds of practice are left (a quarter of a plan minute).
+  if(T.every){const n=Math.floor(el/T.every);if(n>T.rung){T.rung=n;if(el-n*T.every<LATE&&T.total-el>T.u/4)strike(T.bowl);}}
+  const {i,from}=partAt(el);
+  if(i!==T.i){T.i=i;if(el-from<LATE)strike(T.bowl);render();return;}
+  paint();
+}
+// Called four times a second. It changes only the clock, the ring, the bar and the time left, so the buttons are never rebuilt under a finger.
+const RING=590.6; // length of the ring's circle, radius 94
+function paint(){
+  const c=document.getElementById('t-clock');if(!c||!T)return;
+  const el=Math.min(elapsed(),T.total),{i,from}=partAt(el),s=Math.ceil((from+T.parts[i].ms-el)*60/T.u);
+  c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  const r=document.getElementById('t-ring');if(r)r.setAttribute('stroke-dashoffset',(RING*(1-(el-from)/T.parts[i].ms)).toFixed(1)); // ring: progress through the current part
+  const bar=document.getElementById('t-bar');if(!bar)return; // the single timer has no bar
+  bar.style.width=(el/T.total*100)+'%';
+  document.getElementById('t-left').textContent=mins(Math.ceil((T.total-el)/T.u))+' left in total';
+}
+function viewRun(){
+  const keep='<button class="ghost" id="t-keep">Keep practising</button>';
+  if(T.state==='done')return `${art(T.bowl,150)}<div><p class="eyebrow">Day ${S.day}</p><h1 class="part">Practice complete</h1></div>
+   <div class="card"><p class="prompt">${mins(T.mins)}.</p><p class="donebadge">${T.mins<MIN_FULL?'Logged as a short practice.':'Practice logged for today.'}</p></div>
+   <button class="primary" id="t-close">Done</button>`;
+  if(T.state==='ask')return `<div><p class="eyebrow">Day ${S.day}</p><h1 class="part">Practice ended</h1></div>
+   <div class="card"><p class="prompt">You practised for ${mins(T.mins)}.</p>
+   <p class="muted">${T.mins>=MIN_FULL?'That meets the 30 minute minimum.':'That is below the 30 minute minimum. It can count as a short practice for a travel, sick or hard day.'}</p></div>
+   <button class="primary" id="t-short">${T.mins>=MIN_FULL?'Log this practice':'Log as a short practice'}</button><button class="ghost" id="t-close">Do not log</button>${keep}`;
+  if(T.state==='none')return `<div><p class="eyebrow">Day ${S.day}</p><h1 class="part">Practice ended</h1></div>
+   <div class="card"><p class="prompt">You practised for ${mins(T.mins)}.</p>
+   <p class="muted">A practice needs at least 10 minutes to count, so nothing was logged.</p></div>
+   <button class="primary" id="t-close">Done</button>${keep}`;
+  const p=T.parts[T.i],nx=T.parts[T.i+1];
+  return `<div><p class="eyebrow">${T.one?'Single timer':`Part ${T.i+1} of ${T.parts.length}`}${T.state==='paused'?' · Paused':''}</p><h1 class="part" aria-live="polite">${p.name}</h1>${p.desc?`<p class="muted">${p.desc}</p>`:''}</div>
+   <div class="card run"><div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="94"/>
+     <circle id="t-ring" cx="100" cy="100" r="94" stroke-dasharray="${RING}" stroke-dashoffset="${RING}" transform="rotate(-90 100 100)"/></svg>${art(T.bowl,120)}</div>
+    <p class="clock" id="t-clock">00:00</p>
+    ${T.one?'':`<p class="muted">${nx?'Next: '+nx.name:'This is the last part.'}</p>
+    <div class="bar"><i id="t-bar"></i></div><p class="muted" id="t-left"></p>`}</div>
+   <div class="pair"><button class="primary" id="t-pause">${T.state==='paused'?'Resume':'Pause'}</button><button class="ghost" id="t-end">End</button></div>
+   <p class="quiet" id="t-quiet">${QUIET()}</p>`;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  try{if(ac&&ac.state!=='running'){const p=ac.resume();if(p&&p.catch)p.catch(()=>{});}}catch(e){} // iPhone pauses the sound system while the page is hidden
+  if(T&&T.state==='run'){wakeOn();tick();}
+});
+
+function viewJourney(){
+  const cur=Math.min(S.day,41);
+  return `<div><p class="eyebrow">Journey</p><h1>${Math.min(cur-1+(S.done?1:0),40)} <span>days practised</span></h1></div>
+  <div class="card"><div class="stats"><div><b>${40+S.extra}</b><span>days in total</span></div><div><b>${S.extra}</b><span>makeup days</span></div><div><b>${S.cal}</b><span>calendar day</span></div></div></div>
+  <div class="card">${PHASES.map(p=>`<div class="phase"><header><h2>${p.n}</h2><span class="muted">${p.s}</span></header><div class="grid">${
+    Array.from({length:10},(_,i)=>{const d=p.from+i;const c=d<cur||(d===cur&&S.done)?'done':d===cur?'today':'';return `<div class="cell ${c}">${d}</div>`;}).join('')}</div></div>`).join('')}</div>
+  <div class="card"><h2>When a day is missed</h2><ul class="rules">
+   <li>One missed day adds one day at the end, and the count waits until it is made up.</li>
+   <li>Two missed days in a row restart the current phase.</li>
+   <li>Three or more missed days in a row restart from Day 1.</li>
+   <li>A short practice of at least 10 minutes counts on travel, sick or hard days.</li></ul></div>
+  <details class="credits"><summary>Sound and photo credits</summary><div>
+   <p>Sounds: Full, Rich, Clear and Bright are single strikes cut from "Cuencos tibetanos al ser percutidos" by Luis Alvaz (CC BY-SA 4.0). Deep and Light are "Tibetan Singing Bowl hit 11inch" and "Tibetan Singing Bowl hit 4.5inch" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Gentle is "SingingBowl1" by BambooBeast (public domain). All trimmed, faded and filtered to remove background noise.</p>
+   <p>Crystal sounds: Frost is the ring-out of "Quartz crystal singing bowl.wav" by juskiddink (CC BY 4.0). Pure is "CrystalBowl_96Khz24bit.wav" by psuess (CC0). Glow is a single strike from "3_Sacral_Crystal" by AnoukJade (CC BY 4.0). Shimmer is "Aud Pure tone 12&quot; #2.m4a" by Asuriya (CC0). All from Freesound, trimmed, faded and filtered the same way.</p>
+   <p>Photographs: Deep and Light, "AVIV TB 0010" and "AVIV TB 0008" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Full, "Singing bowl samye ling" by secretlondon123 (CC BY-SA 2.0). Rich, "Nepal singing bowl" by PLBechly (CC BY-SA 4.0). Clear, "Tibetan bowl 14 cm" by Praewjarat (CC0). Bright, "Singing Bowl from Nepal" by Serg Childed (CC BY-SA 4.0). Gentle, "Klangschale mit Klöppel" by Simon A. Eugster (CC BY-SA 3.0). Frost, "Gefrostete Kristallklangschale by GilaBenz" by DieKlangschale (CC BY-SA 3.0, Wikimedia Commons). Pure, Glow and Shimmer, "kristall-klangschale-crystal-singing-bowl" product photographs by DAN MOI (CC BY-SA 2.0, Flickr). All cut out from their backgrounds and resized.</p>
+   <p>The Tibetan bowls come from Wikimedia Commons and the crystal bowls from Freesound, Wikimedia Commons and Flickr. The photographs illustrate each sound and are not necessarily the bowl that was recorded.</p></div></details>`;
+}
+function viewCohort(){
+  const rows=[['You',S.day>40?40:S.day,S.done],...COHORT];
+  return `<div><p class="eyebrow">Cohort</p><h1>${rows.filter(r=>r[2]).length} <span>of ${rows.length} practised today</span></h1></div>
+  <p class="notice">These six people are placeholders. The real app shows only your own cohort.</p>
+  <div class="card"><div>${rows.map(r=>`<div class="member"><span class="name">${r[0]}</span><span class="bar"><i style="width:${r[1]/40*100}%"></i></span>
+    <span class="d"><span class="dot ${r[2]?'on':''}"></span>Day ${r[1]}</span></div>`).join('')}</div>
+   <p class="muted">A filled dot means that person has practised today. Comments and encouragement stay in the WhatsApp group.</p></div>`;
+}
+function render(){
+  const tabs=[['today','Today'],['journey','Journey'],['cohort','Cohort']];
+  // While the timer is on, the tabs are hidden and the running view takes the place of Today.
+  if(T){const f=(document.activeElement||{}).id||'';
+    document.getElementById('app').innerHTML=`<p class="brand">Samasti Yoga · 40 Day Sadhana</p><div class="stack">${viewRun()}</div>`;
+    const n=f.startsWith('t-')&&document.getElementById(f);if(n)n.focus(); // the view was rebuilt, so put focus back on the same button
+    paint();save();return;}
+  // The page is rebuilt, so remember which button had focus and how far the bowl row was scrolled, and put both back.
+  const f=document.activeElement||{},d=f.dataset||{},row=document.querySelector('.bowlrow'),left=row?row.scrollLeft:null;
+  const again=d.mode?`[data-mode="${d.mode}"]`:d.seg?`[data-seg="${d.seg}"][data-d="${d.d}"]`:d.tab?`[data-tab="${d.tab}"]`:'';
+  document.getElementById('app').innerHTML=`<p class="brand">Samasti Yoga · 40 Day Sadhana</p>
+  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" data-tab="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('')}</div>
+  <div class="stack">${S.tab==='journey'?viewJourney():S.tab==='cohort'?viewCohort():viewToday()}</div>`;
+  const n=again&&document.querySelector(again);if(n)n.focus();
+  const r=document.querySelector('.bowlrow'),on=r&&r.querySelector('[aria-pressed="true"]');
+  if(r)r.scrollLeft=left!=null?left:on?on.offsetLeft-(r.clientWidth-on.offsetWidth)/2:0; // first time: open with the chosen bowl in view
+  save();
+}
+// Choosing a bowl changes the page in place, so the row keeps its scroll position and the photos are not loaded again.
+function pickBowl(id){
+  S.bowl=id;const b=bowlOf(id),big=document.getElementById('ring');
+  document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.bowl===id)));
+  if(big){big.setAttribute('aria-label','Ring the '+b[1]+' bowl');big.querySelector('img').src='photos/photo_'+id+'.png';}
+  document.getElementById('bowl-detail').textContent=b[2];save();
+}
+// Typing or sliding the single timer length also changes the page in place, so the slider and the keyboard are not taken away mid use.
+function setSingle(v,from){
+  v=Math.round(Number(v));if(!(v>=1))return;S.single=Math.min(600,v);const k=kindOf(S.single),g=id=>document.getElementById(id);
+  g('s-num').textContent=S.single;g('s-unit').textContent=S.single===1?'minute':'minutes';
+  if(from!=='s-range')g('s-range').value=Math.min(S.single,60);
+  if(from!=='s-type')g('s-type').value=S.single;
+  g('hint').innerHTML=HINT[k];
+  const bg=g('begin'),lg=g('log');if(bg){bg.disabled=k==='none';lg.disabled=k==='none';lg.textContent=logText(k);}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(T){
+    if(b.id==='t-pause'){if(T.state==='run'){T.pausedAt=Date.now();T.state='paused';wakeOff();}else resume();}
+    else if(b.id==='t-end')endEarly();
+    else if(b.id==='t-keep')resume();
+    else if(b.id==='t-short'){logDay(T.mins);T.state='done';}
+    else if(b.id==='t-close'){clearInterval(T.iv);T=null;}
+    else return;
+    render();return;
+  }
+  if(b.dataset.tab){S.tab=b.dataset.tab;}
+  else if(b.dataset.seg){const k=b.dataset.seg;S.plan[k]=Math.max(0,Math.min(90,S.plan[k]+Number(b.dataset.d)));}
+  else if(b.dataset.bowl){pickBowl(b.dataset.bowl);preview(S.bowl);return;} // rings once so the student hears the choice; the tap also unlocks sound
+  else if(b.id==='ring'){preview(S.bowl);return;}
+  else if(b.dataset.mode){S.mode=b.dataset.mode==='single'?'single':'guided';}
+  else if(b.id==='begin'){begin();if(!T)return;}
+  else if(b.id==='log'){logDay(planned());}
+  else if(b.id==='jdl'){downloadJournal();return;}
+  else if(b.id==='next'){nextMorning();S.tab='today';}
+  else if(b.id==='reset'){S=Object.assign(fresh(),{bowl:S.bowl,fast:S.fast,mode:S.mode,every:S.every,vol:S.vol,strikes:S.strikes,startBell:S.startBell});}
+  else return;
+  render();
+});
+// Selects and tick boxes report on "change" in some older browsers and on "input" in others, so both are listened to.
+function field(e){
+  const t=e.target,id=t.id,done=e.type==='change';
+  if(id==='sankalpa')S.sankalpa=t.value;
+  else if(id==='journal')S.journal[S.day]=t.value;
+  else if(id==='shared')S.shared=t.checked;
+  else if(id==='fast')S.fast=t.checked;
+  else if(id==='s-range'||id==='s-type'){setSingle(t.value,id);if(done&&id==='s-type')t.value=S.single;} // on leaving the box, tidy what was typed (empty, 0, over 600)
+  else if(id==='every')S.every=Number(t.value)||0;
+  else if(id==='vol'){S.vol=Math.max(5,Math.min(100,Number(t.value)||50));document.getElementById('vol-out').textContent=S.vol+'%';if(gain)gain.gain.value=vol();
+    if(done)preview(S.bowl);} // on release, one ring so the student hears the level
+  else if(id==='strikes')S.strikes=t.value==='3'?3:1;
+  else if(id==='startbell')S.startBell=t.checked;
+  else return;
+  save();
+}
+document.addEventListener('input',field);document.addEventListener('change',field);
+render();
+</script>
