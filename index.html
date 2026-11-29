@@ -272,7 +272,7 @@ function demo(){return `<div class="demo"><p class="muted"><strong>Prototype con
 
 /* ---- Guided timer with bells. Its runtime state lives in T and is never saved, so a reload returns to the normal Today view. ---- */
 const LATE=10000; // a bell that is more than 10 s overdue (tab asleep, phone locked) is skipped instead of ringing late
-let T=null, wake=null, wantWake=false, noWake=false, ac=null, gain=null, prev=null, seq=0; const pool={};
+let T=null, wake=null, wantWake=false, noWake=false, ac=null, gain=null, prev=null, seq=0, volRing=0; const pool={};
 const mins=n=>n+(n===1?' minute':' minutes');
 const vol=()=>Math.max(.05,Math.min(1,(Number(S.vol)||50)/100));
 
@@ -494,7 +494,9 @@ function field(e){
   else if(id==='s-range'||id==='s-type'){setSingle(t.value,id);if(done&&id==='s-type')t.value=S.single;} // on leaving the box, tidy what was typed (empty, 0, over 600)
   else if(id==='every')S.every=Number(t.value)||0;
   else if(id==='vol'){S.vol=Math.max(5,Math.min(100,Number(t.value)||50));document.getElementById('vol-out').textContent=S.vol+'%';if(gain)gain.gain.value=vol();
-    if(done)preview(S.bowl);} // on release, one ring so the student hears the level
+    // The bowl rings as soon as the slider moves and its loudness follows the finger, so the level is heard straight away.
+    if(prev&&!prev.wa)try{prev.volume=vol();}catch(e){}
+    if(Date.now()-volRing>2500){volRing=Date.now();preview(S.bowl);}}
   else if(id==='strikes')S.strikes=t.value==='3'?3:1;
   else if(id==='startbell')S.startBell=t.checked;
   else return;
