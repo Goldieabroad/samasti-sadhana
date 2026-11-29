@@ -319,7 +319,7 @@ function fade(a){const k=a.k,b=a.volume;let v=1;const iv=setInterval(()=>{v-=.1;
 function preview(bowl){if(prev)fade(prev);prev=strike(bowl);}
 
 // Screen Wake Lock stops the phone from dimming and locking. The browser drops it whenever the page is hidden, so it is asked for again on return.
-const QUIET=()=>noWake?'This phone may lock its screen during practice, and the bells stop when it locks. Touch the screen now and then, or set Auto Lock to Never in Settings.':'Keep this screen open. The bells may not ring if the phone is locked.';
+const QUIET=()=>noWake?'This phone may lock its screen during practice, and the bells stop when it locks. Touch the screen now and then, or lengthen the screen lock time in your phone settings.':'Keep this screen open. The bells may not ring if the phone is locked.';
 function wakeFailed(){noWake=true;const q=document.getElementById('t-quiet');if(q)q.textContent=QUIET();}
 async function wakeOn(){wantWake=true;if(!('wakeLock' in navigator)){wakeFailed();return;}try{if(!wake){const w=await navigator.wakeLock.request('screen');noWake=false;
   if(!wantWake||wake){w.release().catch(()=>{});return;} // the timer ended while the browser was still answering
