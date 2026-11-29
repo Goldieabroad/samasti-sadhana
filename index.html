@@ -1,25 +1,16 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="theme-color" content="#191613">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Samasti Sadhana</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600&display=swap">
 <style>
 /* Layout: one narrow phone column, three views (Today, Journey, Cohort) switched by a tab row. Colours and type follow the Samasti website. */
-:root{
-  --bg:#FDFAF6; --surface:#FFFFFF; --ink:#1C1A17; --muted:#5A554C; --line:#E6DED3;
-  --coral:#BE6E53; --coral-deep:#924032; --on-coral:#FFFFFF; --soft:#F5EBE3; --done:#6F7F5E;
-  --sans:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#191613; --surface:#221E1A; --ink:#F3EDE4; --muted:#B5AC9E; --line:#3A342D;
-    --coral:#D48A70; --coral-deep:#E3A48C; --on-coral:#1C1A17; --soft:#2E2620; --done:#9DAE8A; color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
+:root{ /* dark is the only look; Sean chose it over the light version */
   --bg:#191613; --surface:#221E1A; --ink:#F3EDE4; --muted:#B5AC9E; --line:#3A342D;
   --coral:#D48A70; --coral-deep:#E3A48C; --on-coral:#1C1A17; --soft:#2E2620; --done:#9DAE8A; color-scheme:dark;
+  --sans:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;font-weight:400;
