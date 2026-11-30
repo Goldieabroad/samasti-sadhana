@@ -77,6 +77,8 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor
 .row .rv{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;flex:none}
 .row .rv svg{width:18px;height:18px}
 .row .rv.next{color:var(--coral-deep)}
+.jrow{min-height:60px;padding:8px 0}.jrow .jt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.jrow b{font-weight:500}
+.jrow .one{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rows.lined .row+.row{border-top:1px solid var(--line)}
 
 /* header of a sub screen */
@@ -91,7 +93,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor
 .switch button[aria-pressed="true"]{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
 
 /* bottom tab bar */
-.tabbar{flex:none;display:grid;grid-template-columns:repeat(3,1fr);height:calc(56px + var(--safe-b));padding-bottom:var(--safe-b);border-top:1px solid var(--line);margin:0 calc(var(--gut) * -1)}
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);height:calc(56px + var(--safe-b));padding-bottom:var(--safe-b);border-top:1px solid var(--line);margin:0 calc(var(--gut) * -1)}
 .tabbar button{height:56px;font-size:14px;font-weight:500;color:var(--muted)}
 .tabbar button[aria-selected="true"]{color:var(--ink);box-shadow:inset 0 2px 0 var(--ink)}
 
@@ -283,7 +285,7 @@ const CRYSTAL='frost', EVERY=[1,2,5,10,15,20,30];
 
 function fresh(){const plan={};SEGS.forEach(s=>plan[s[0]]=s[3]);
   return {tab:'today',day:16,cal:16,extra:0,missRun:0,done:false,shared:false,sankalpa:'',journal:{},plan,msg:'',bowl:'full',fast:false,minutes:{},
-    mode:'guided',single:30,every:0,vol:50,strikes:1,startBell:true};} // mode is guided or single; single and every are minutes; vol is a percentage
+    mode:'guided',single:30,every:0,vol:50,strikes:1,startBell:true,hist:{}};} // mode is guided or single; single and every are minutes; vol is a percentage
 let S=fresh();
 try{const raw=localStorage.getItem('sadhana-proto');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
 if(!BOWLS.some(b=>b[0]===S.bowl))S.bowl='full';
@@ -309,7 +311,11 @@ const HINT={full:'',short:'Under 30 minutes counts as a short practice.',none:'C
 const bowlOf=id=>BOWLS.find(b=>b[0]===id)||BOWLS[1];
 const art=(id,px,lazy)=>`<img class="art" src="photos/photo_${id}.png" alt="" width="${px}" height="${px}"${lazy?' loading="lazy"':''}>`;
 const phaseOf=d=>PHASES[Math.min(3,Math.floor((d-1)/10))];
-const entryText=()=>((S.journal[S.cal]||{}).text)||'';
+let J=null; // the calendar day open in the Journal screen; null means today
+const jc=()=>J||S.cal;
+const entryText=(c=S.cal)=>((S.journal[c]||{}).text)||'';
+// The sadhana day a calendar day belonged to. Days from before this was recorded are taken to be the same number.
+const dayOf=c=>Math.max(1,Math.min(40,c===S.cal?Math.min(S.day,40):Number((S.journal[c]||{}).day)||Number(S.hist[c])||c));
 
 // View state. None of it is saved, so a reload always returns to the tab.
 let V=null;            // the open sub screen: 'practice', 'settings', 'journal', or null for the tab screens
@@ -320,6 +326,7 @@ function say(t){const l=$('live');if(!l)return;l.textContent='';clearTimeout(liv
 
 function nextMorning(){
   if(S.day>40)return;
+  S.hist[S.cal]=S.day; // remember which sadhana day this calendar day was, so its journal entry can still be written later
   if(S.done){
     S.msg=''; S.day++; S.missRun=0;
   }else{
@@ -405,15 +412,26 @@ function viewSettings(){
    <div class="rows mt32">${navRow('rules','How missed days work')}${navRow('credits','Sound and photo credits')}${navRow('test','Test controls')}</div>
   </div>`;
 }
+// The Journal tab: every day so far, newest first. A day can be opened to read it, change it, or write it late.
+function viewJournalTab(){
+  const days=[];for(let c=S.cal;c>=1;c--)days.push(c);
+  const n=days.filter(c=>entryText(c).trim()).length;
+  return `<div class="head"><p class="eyebrow">Journal</p><h1 tabindex="-1" data-focus>${n} <span>${n===1?'entry':'entries'} written</span></h1>
+   <p class="muted mt8">Only you can read this. It stays on this phone.</p></div>
+  <div class="mid fade"><div class="rows lined jlist">${days.map(c=>{const t=entryText(c).trim(),d=dayOf(c);
+    return `<button class="row jrow" data-jc="${c}"><span class="jt"><b>Day ${d}${c===S.cal?' · Today':''}</b><span class="${t?'':'muted'} one">${t?esc(t.slice(0,90)):'No entry yet'}</span></span><span class="rv">${t?'':'Write'}${ICON.chev}</span></button>`;}).join('')}</div></div>
+  <div class="foot"><button class="pill" id="jdl">Save a copy of my journal</button><p class="muted center one" id="jnote" role="status"></p></div>`;
+}
 function viewJournal(){
-  return `<div class="bar44">${backBtn('Today')}<h1 class="bartitle" tabindex="-1" data-focus>Journal</h1></div>
+  const c=jc(),d=dayOf(c);
+  return `<div class="bar44">${backBtn(S.tab==='journal'?'Journal':'Today')}<h1 class="bartitle" tabindex="-1" data-focus>Day ${d}${c===S.cal?', today':''}</h1></div>
   <div class="mid">
-   <p class="muted clamp2 mt8">${esc(PROMPTS[Math.min(S.day,40)-1])}</p>
+   <p class="muted clamp2 mt8">${esc(PROMPTS[d-1])}</p>
    <p class="muted mt8">Only you can read this. It stays on this phone. Samasti cannot see it.</p>
-   <textarea id="journal" class="mt16" aria-label="Today's journal entry" placeholder="Three to five sentences about what the practice is surfacing.">${esc(entryText())}</textarea>
+   <textarea id="journal" class="mt16" aria-label="Journal entry for day ${d}" placeholder="Three to five sentences about what the practice is surfacing.">${esc(entryText(c))}</textarea>
    <p class="muted" id="j-saved" role="status"></p>
   </div>
-  <div class="foot"><button class="pill" id="jdl">Save a copy of my journal</button><p class="muted center one" id="jnote" role="status"></p></div>`;
+  <div class="foot"></div>`;
 }
 // The whole journal as plain text, in calendar order, each entry under its sadhana day and that day's prompt.
 function journalText(){
@@ -625,7 +643,7 @@ function closeSheet(){
 }
 
 function render(){
-  const app=$('app'),tabs=[['today','Today'],['journey','Journey'],['cohort','Cohort']];
+  const app=$('app'),tabs=[['today','Today'],['journey','Journey'],['journal','Journal'],['cohort','Cohort']];
   // The screen is rebuilt, so remember which control had focus and how far the bowl row was scrolled, and put both back.
   const f=document.activeElement||{},d=f.dataset||{},row=document.querySelector('.bowlrow'),left=row?row.scrollLeft:null;
   const again=f.id?'#'+f.id:d.mode?`[data-mode="${d.mode}"]`:d.tab?`[data-tab="${d.tab}"]`:d.bowl?`[data-bowl="${d.bowl}"]`:'';
@@ -633,7 +651,7 @@ function render(){
   const key=T?'run:'+(T.state==='paused'?'run':T.state):V||'tab:'+S.tab;
   if(T)app.innerHTML=`<div class="screen run">${viewRun()}</div>`;
   else if(V)app.innerHTML=`<div class="screen sub">${V==='practice'?viewPractice():V==='settings'?viewSettings():viewJournal()}</div>`;
-  else app.innerHTML=`<div class="screen tabbed">${S.tab==='journey'?viewJourney():S.tab==='cohort'?viewCohort():viewToday()}</div>
+  else app.innerHTML=`<div class="screen tabbed">${S.tab==='journey'?viewJourney():S.tab==='journal'?viewJournalTab():S.tab==='cohort'?viewCohort():viewToday()}</div>
    <nav class="tabbar" role="tablist" aria-label="Sections">${tabs.map(t=>`<button role="tab" data-tab="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('')}</nav>`;
   // A new screen: focus moves to its heading, or to Back where there is no heading. The same screen rebuilt: focus stays where it was.
   let n=null;
@@ -696,7 +714,8 @@ document.addEventListener('click',e=>{
   if(b.id==='s-num'){swap('s-type','s-num',true);return;}
   if(b.id==='sank-edit'){swap('sankalpa','sank-edit',true);return;}
   if(d.tab){S.tab=d.tab;V=null;}
-  else if(d.go){if(d.go==='settings')settingsBack=V;V=d.go;}
+  else if(d.jc){J=Number(d.jc);V='journal';}
+  else if(d.go){if(d.go==='settings')settingsBack=V;if(d.go==='journal')J=null;V=d.go;}
   else if(d.back!==undefined){V=V==='settings'?settingsBack:null;}
   else if(d.mode){S.mode=d.mode==='single'?'single':'guided';}
   else if(b.id==='begin'){begin();if(!T)return;V=null;S.tab='today';} // sound is unlocked inside this tap; when the timer closes the student lands on Today
@@ -708,7 +727,7 @@ document.addEventListener('click',e=>{
 function field(e){
   const t=e.target,id=t.id,done=e.type==='change';
   if(id==='sankalpa')S.sankalpa=t.value;
-  else if(id==='journal'){if(t.value.trim())S.journal[S.cal]={day:S.day,text:t.value};else delete S.journal[S.cal];
+  else if(id==='journal'){const c=jc();if(t.value.trim())S.journal[c]={day:dayOf(c),text:t.value};else delete S.journal[c];
     const s=$('j-saved');if(s){s.textContent='';clearTimeout(jT);jT=setTimeout(()=>{const x=$('j-saved');if(x)x.textContent='Saved';},700);}} // shown once typing pauses
   else if(id==='shared')S.shared=t.checked;
   else if(id==='fast')S.fast=t.checked;
