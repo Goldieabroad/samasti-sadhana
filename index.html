@@ -100,8 +100,15 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor
 .notice+.label{margin-top:16px}
 .sankbtn{display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:48px;text-align:left}
 .sankbtn .add{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.pracrow{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--edge);border-radius:14px;padding:10px 14px;min-height:60px;margin-bottom:10px}
+.pracrow .pt{grid-column:1;font-weight:500}.pracrow .ps{grid-column:1;font-size:14px}
+.pracrow u{grid-column:2;grid-row:1 / span 2;font-size:14px;text-underline-offset:3px}
+.mid>.bigbowl.tbowl{flex:1000 1 0;min-height:0;max-height:220px;margin-top:8px}
+.rows.lined{margin-top:6px}
+/* While the sankalpa is being typed, the keyboard takes half the screen, so everything below the text box steps aside. */
+.typing .foot,.typing .tabbar,.typing .tbowl,.typing .mid>.sp{display:none}
 .summary{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:4px;min-height:44px;margin-top:4px;text-align:center}
-.doneblk{min-height:106px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.doneblk{min-height:124px;display:flex;flex-direction:column;justify-content:center;gap:2px}
 .doneline{color:var(--done);font-weight:500}
 
 /* Practice */
@@ -344,11 +351,13 @@ function viewToday(){
    <p class="label mt24">Today's prompt</p><p class="prompt mt8">${esc(PROMPTS[S.day-1])}</p>
    <div class="mt16"><button class="sankbtn" id="sank-edit"><span class="label">My sankalpa</span><span id="sank-text" class="${sk?'clamp2':'add muted'}">${esc(sk||'Add your sankalpa')}</span></button>
     <input type="text" id="sankalpa" hidden aria-label="My sankalpa" placeholder="I trust my own voice." value="${esc(S.sankalpa)}"></div>
+   <i class="sp"></i><button class="bigbowl tbowl" id="ring" aria-label="Ring the ${bw[1]} bowl">${art(bw[0],210)}</button><i class="sp"></i>
   </div>
   <div class="foot">
    ${S.done?`<div class="doneblk"><p class="doneline">Today is done.</p><p class="muted">${mins(S.minutes[S.day]||0)} practised.</p></div>`
-    :`<button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin</button>
-     <p class="summary muted"><span>${S.mode==='single'?'Single timer':'Guided'}, ${planned()} min, ${bw[1]} bowl${kind==='none'?'. '+HINT.none:''}</span><button class="link" data-go="practice" id="go-practice">Change</button></p>`}
+    :`<button class="pracrow" data-go="practice" id="go-practice" aria-label="Change the practice. ${S.mode==='single'?'Single timer':'Guided practice'}, ${planned()} minutes, ${bw[1]} bowl">
+      <span class="pt">${S.mode==='single'?'Single timer':'Guided practice'}</span><span class="ps muted">${kind==='none'?HINT.none:planned()+' min · '+bw[1]+' bowl'}</span><u>Change</u></button>
+     <button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin</button>`}
    <div class="rows lined">
     <button class="row" data-go="journal" id="go-journal"><span>Journal</span><span class="rv${S.done&&!written?' next':''}">${written?'Written':S.done?'Next':''}${ICON.chev}</span></button>
     <label class="row" for="shared"><span>I shared in the group today</span><input type="checkbox" class="sw" id="shared" ${S.shared?'checked':''}></label>
@@ -635,6 +644,8 @@ function render(){
   const r=document.querySelector('.bowlrow'),on=r&&r.querySelector('[aria-pressed="true"]');
   if(r)r.scrollLeft=left!=null?left:on?on.offsetLeft-(r.clientWidth-on.offsetWidth)/2:0; // first time: open with the chosen bowl in view
   if(T)paint();
+  if((document.activeElement||{}).id!=='sankalpa')document.body.classList.remove('typing');
+  const tb=document.querySelector('.tbowl');if(tb&&tb.getBoundingClientRect().height<84)tb.style.visibility='hidden'; // on a short screen the bowl on Today would be too small to look right
   save();
 }
 // Choosing a bowl changes the page in place, so the row keeps its scroll position and the photos are not loaded again.
@@ -657,7 +668,7 @@ function setSingle(v,from){
 function swap(showId,hideId,focus){const a=$(showId),b=$(hideId);if(!a||!b)return;b.hidden=true;a.hidden=false;if(focus){a.focus();if(a.select)a.select();}}
 function leave(t){
   if(t.id==='s-type'){setSingle(t.value,'');t.value=S.single;swap('s-num','s-type');save();}
-  else if(t.id==='sankalpa'){const x=$('sank-text'),sk=S.sankalpa.trim();
+  else if(t.id==='sankalpa'){document.body.classList.remove('typing');const x=$('sank-text'),sk=S.sankalpa.trim();
     if(x){x.textContent=sk||'Add your sankalpa';x.className=sk?'clamp2':'add muted';}swap('sank-edit','sankalpa');save();}
 }
 document.addEventListener('click',e=>{
@@ -714,6 +725,8 @@ function field(e){
   save();
 }
 document.addEventListener('input',field);document.addEventListener('change',field);
+// "typing" follows the real keyboard focus, so the screen can never be left with its lower half hidden.
+document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='sankalpa')document.body.classList.add('typing');});
 document.addEventListener('focusout',e=>{if(e.target&&(e.target.id==='s-type'||e.target.id==='sankalpa'))leave(e.target);});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&sheet){closeSheet();return;}
