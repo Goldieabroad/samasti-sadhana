@@ -284,10 +284,15 @@ const BOWLS=[
 const CRYSTAL='frost', EVERY=[1,2,5,10,15,20,30];
 
 function fresh(){const plan={};SEGS.forEach(s=>plan[s[0]]=s[3]);
-  return {tab:'today',day:16,cal:16,extra:0,missRun:0,done:false,shared:false,sankalpa:'',journal:{},plan,msg:'',bowl:'full',fast:false,minutes:{},
+  return {tab:'today',day:1,cal:1,started:false,date:'',dates:{},extra:0,missRun:0,done:false,shared:false,sankalpa:'',journal:{},plan,msg:'',bowl:'full',fast:false,minutes:{},
     mode:'guided',single:30,every:0,vol:50,strikes:1,startBell:true,hist:{},om:true};} // mode is guided or single; single and every are minutes; vol is a percentage
 let S=fresh();
-try{const raw=localStorage.getItem('sadhana-proto');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
+// The days follow the real calendar. A new day begins at 3 in the morning by the phone's own clock, so a late evening practice still counts for that day.
+const DAY_STARTS=3;
+function today(){const d=new Date(Date.now()-DAY_STARTS*3600000),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());}
+function daysBetween(a,b){const f=x=>{const p=String(x).split('-').map(Number);return Date.UTC(p[0],p[1]-1,p[2]);};const n=Math.round((f(b)-f(a))/86400000);return isFinite(n)?n:0;}
+try{const raw=localStorage.getItem('sadhana-proto');if(raw){const old=JSON.parse(raw);S=Object.assign(fresh(),old);
+  if(old.started===undefined){S.started=true;S.date=today();}}}catch(e){} // a sadhana saved before the calendar was added carries on from today
 if(!BOWLS.some(b=>b[0]===S.bowl))S.bowl='full';
 // The journal is kept per calendar day, as {day: sadhana day, text}, so a phase that starts again never writes over an earlier entry.
 // Older saved journals were plain text kept per sadhana day; for those the old key is used as both the calendar day and the sadhana day.
@@ -324,6 +329,15 @@ let sheet=null, opener='', lastKey='', liveT=0, jT=0;
 // One hidden line that screen readers speak: part changes and the way a practice ended.
 function say(t){const l=$('live');if(!l)return;l.textContent='';clearTimeout(liveT);liveT=setTimeout(()=>{l.textContent=t;},60);}
 
+// Called when the app opens, when it comes back into view, and once a minute. For every calendar day that has gone by it applies
+// the rules once, exactly as "Go to next morning" does in the test controls. It waits while a practice is running.
+function roll(){
+  if(!S.started||T)return false;const now=today();
+  if(!S.date){S.date=now;return false;}
+  const n=daysBetween(S.date,now);if(n<1)return false; // also covers a clock that was set backwards
+  for(let i=0;i<Math.min(n,45);i++)nextMorning();
+  S.date=now;S.dates[S.cal]=now;J=null;return true;
+}
 function nextMorning(){
   if(S.day>40)return;
   S.hist[S.cal]=S.day; // remember which sadhana day this calendar day was, so its journal entry can still be written later
@@ -346,7 +360,20 @@ const gearBtn=()=>`<button class="icon" data-go="settings" id="go-settings" aria
 const backBtn=(to,focus)=>`<button class="back" data-back id="back"${focus?' data-focus':''} aria-label="Back to ${to}">${ICON.back}<span>${to}</span></button>`;
 const navRow=(name,text)=>`<button class="row" data-sheet="${name}" id="open-${name}"><span>${text}</span><span class="rv">${ICON.chev}</span></button>`;
 
+// Before the sadhana has begun: one screen with the sankalpa and a single button. Day 1 is the day that button is tapped.
+function viewWelcome(){const sk=S.sankalpa.trim();
+  return `<div class="head">${gearBtn()}<p class="eyebrow">Samasti Yoga</p><h1 tabindex="-1" data-focus>40 Day Sadhana</h1></div>
+  <div class="mid fade">
+   <p class="prompt mt24">Forty days of daily practice, beginning the day you choose.</p>
+   <p class="muted mt16">Day 1 starts when you tap the button below. After that the days follow the calendar, and a new day begins at 3 in the morning.</p>
+   <div class="mt16"><button class="sankbtn" id="sank-edit"><span class="label">My sankalpa</span><span id="sank-text" class="${sk?'clamp2':'add muted'}">${esc(sk||'Add your sankalpa')}</span></button>
+    <input type="text" id="sankalpa" hidden aria-label="My sankalpa" placeholder="I trust my own voice." value="${esc(S.sankalpa)}"></div>
+   <i class="sp"></i><button class="bigbowl tbowl" id="ring" aria-label="Ring the ${bowlOf(S.bowl)[1]} bowl">${art(S.bowl,210)}</button><i class="sp"></i>
+  </div>
+  <div class="foot"><button class="primary" id="start">Begin my sadhana today</button></div>`;
+}
 function viewToday(){
+  if(!S.started)return viewWelcome();
   if(S.day>40)return `<div class="head">${gearBtn()}<p class="eyebrow">Complete</p><h1 tabindex="-1" data-focus>40 days</h1></div>
    <div class="mid"><p class="prompt mt24">You did it. Who are you now?</p>
    <p class="muted mt16">It took you ${S.cal-1} calendar days.</p></div>
@@ -406,7 +433,7 @@ function viewSettings(){
   <div class="mid">
    <div class="rows mt16">
     <div class="row tall"><label for="strikes">Bells at start and end</label><select id="strikes"><option value="1">One strike</option><option value="3"${S.strikes===3?' selected':''}>Three strikes</option></select></div>
-    <label class="row tall" for="om"><span>Chant Om three times to open and close a guided practice</span><input type="checkbox" class="sw" id="om" ${S.om?'checked':''}></label>
+    <label class="row tall" for="om"><span>Chant Om three times to open a guided practice</span><input type="checkbox" class="sw" id="om" ${S.om?'checked':''}></label>
     <label class="row tall" for="startbell"><span>Ring a bell when I begin</span><input type="checkbox" class="sw" id="startbell" ${S.startBell?'checked':''}></label>
     <div class="row tall"><label for="every">Bell during a single timer</label><select id="every"><option value="0">Off</option>${EVERY.map(m=>`<option value="${m}"${S.every===m?' selected':''}>Every ${m} min</option>`).join('')}</select></div>
    </div>
@@ -506,8 +533,8 @@ function fade(a){const k=a.k,stop=()=>{if(a.k!==k)return;try{a.pause();a.current
     try{if(a.k!==k){clearInterval(iv);return;}a.volume=Math.max(0,b*v);}catch(e){clearInterval(iv);return;}
     if(v<=0){clearInterval(iv);stop();}},FADE/10);}
 // The Om chant is one recording of a single Om, played three times in a row. In a guided practice it follows the opening bell,
-// and at the end it follows one short bell. If the recording cannot be loaded, the timer simply uses the bells as before.
-const BUILD='30 Nov, 4'; // shown in Settings, so it is easy to tell whether a phone has the newest copy
+// joining it three seconds later. If the recording cannot be loaded, the timer simply uses the bells as before.
+const BUILD='30 Nov, 5'; // shown in Settings, so it is easy to tell whether a phone has the newest copy
 const OM_MS=68000, OM_BREATH=3000; // room three Oms need with a breath between them, and the length of that breath
 let om=null, omBuf=null, omSrc=null, omLoading=false, omWant=false, omLeft=0, omOK=true, omHeld=false, omGap=0;
 const omWA=()=>!!(ac&&gain);
@@ -586,9 +613,8 @@ function bells(now){
 function resume(){mediaOn();if(T.omAt)T.omAt+=Date.now()-T.pausedAt;omResume();T.startAt+=Date.now()-T.pausedAt;T.pausedAt=null;T.state='run';wakeOn();clearInterval(T.iv);T.iv=setInterval(tick,250);}
 function finish(late){
   T.pausedAt=T.startAt+T.total;T.state='done';T.mins=Math.round(T.total/T.u);logDay(T.mins);
-  const chant=!late&&omOn()&&omReady(); // closing with Om: one bell, the Om joins it three seconds later, and the screen is kept awake until the third Om ends
-  omStop();T.omAt=chant?Date.now()+3000:0;if(!chant)wakeOff();
-  T.bells=late?0:chant?1:T.strikes;T.nextBell=0;say('Practice complete. '+mins(T.mins)+'.');render();tick();
+  omStop();T.omAt=0;wakeOff(); // the Om belongs to the opening only, as in the Student Guide; the practice closes with the bell
+  T.bells=late?0:T.strikes;T.nextBell=0;say('Practice complete. '+mins(T.mins)+'.');render();tick();
 }
 function endEarly(){
   if(!T.pausedAt)T.pausedAt=Date.now();
@@ -650,6 +676,7 @@ function viewRun(){
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible')return;
+  if(roll())render();
   try{if(ac&&ac.state!=='running'){const p=ac.resume();if(p&&p.catch)p.catch(()=>{});}}catch(e){} // iPhone pauses the sound system while the page is hidden
   if(T&&T.state==='run'){wakeOn();tick();}
 });
@@ -758,7 +785,7 @@ document.addEventListener('click',e=>{
     else if(b.id==='t-end')endEarly();
     else if(b.id==='t-keep')resume();
     else if(b.id==='t-short'){logDay(T.mins);T.state='done';say(T.mins<MIN_FULL?'Counted as a short practice.':'Counted for today.');}
-    else if(b.id==='t-close'){clearInterval(T.iv);omStop();wakeOff();mediaOff();T=null;V=null;S.tab='today';}
+    else if(b.id==='t-close'){clearInterval(T.iv);omStop();wakeOff();mediaOff();T=null;roll();V=null;S.tab='today';}
     else return;
     render();return;
   }
@@ -766,7 +793,8 @@ document.addEventListener('click',e=>{
   if(d.close!==undefined){closeSheet();return;}
   if(d.seg){const k=d.seg;S.plan[k]=Math.max(0,Math.min(90,S.plan[k]+Number(d.d))); // the sheet changes in place; the screen behind it is rebuilt when the sheet closes
     const o=$('seg-'+k);if(o){o.textContent=S.plan[k]+' min';$('p-total').textContent=total()+' min';$('p-hint').textContent=HINT[kindOf(total())];}save();return;}
-  if(b.id==='next'){nextMorning();S.tab='today';V=null;closeSheet();return;}
+  if(b.id==='start'){S=Object.assign(S,{started:true,date:today(),day:1,cal:1,extra:0,missRun:0,done:false,shared:false,msg:''});S.dates[1]=S.date;render();return;}
+  if(b.id==='next'){if(!S.started)return;nextMorning();S.tab='today';V=null;closeSheet();return;}
   if(b.id==='reset'){S=Object.assign(fresh(),{bowl:S.bowl,fast:S.fast,mode:S.mode,every:S.every,vol:S.vol,strikes:S.strikes,startBell:S.startBell,om:S.om});V=null;closeSheet();return;}
   if(d.sheet){openSheet(d.sheet);return;}
   if(d.bowl){pickBowl(d.bowl);preview(S.bowl);return;} // rings once so the student hears the choice; the tap also unlocks sound
@@ -818,5 +846,6 @@ document.addEventListener('keydown',e=>{
 if(window.visualViewport){const vv=window.visualViewport;vv.addEventListener('resize',()=>{
   if(Math.abs((vv.scale||1)-1)>.01)return; // pinch zoom is left alone
   document.documentElement.style.setProperty('--vh',vv.height+'px');window.scrollTo(0,0);});}
+roll();setInterval(()=>{const a=document.activeElement||{};if(a.tagName==='TEXTAREA'||a.tagName==='INPUT')return;if(roll())render();},60000); // not while someone is typing
 render();
 </script>
