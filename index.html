@@ -6,107 +6,198 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600&display=swap">
 <style>
-/* Layout: one narrow phone column, three views (Today, Journey, Cohort) switched by a tab row. Colours and type follow the Samasti website. */
+/* Layout: every screen is one phone screen tall and the page itself never scrolls.
+   Three tab screens (Today, Journey, Cohort) with a bottom tab bar; full screen sub screens (Practice, Settings, Journal) with a Back header; the running timer; bottom sheets.
+   Each screen is head + mid + foot. Only the mid may scroll inside itself on a very short screen, so the main button stays pinned.
+   Type scale: 12 caps labels, 14 secondary, 17 body, 20 prompt, 28 sub titles, 40 titles, 56 clock, 64 minutes. */
 :root{ /* dark is the only look; Sean chose it over the light version */
-  --bg:#191613; --surface:#221E1A; --ink:#F3EDE4; --muted:#B5AC9E; --line:#3A342D;
+  --bg:#191613; --surface:#221E1A; --ink:#F3EDE4; --muted:#B5AC9E; --line:#3A342D; --edge:#72695E; /* edge: borders of controls, 3:1 against the background */
   --coral:#D48A70; --coral-deep:#E3A48C; --on-coral:#1C1A17; --soft:#2E2620; --done:#9DAE8A; color-scheme:dark;
   --sans:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --vh:100vh; --gut:22px; --safe-b:env(safe-area-inset-bottom,0px);
 }
+@supports (height:100dvh){:root{--vh:100dvh}}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;font-weight:400;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
-#app{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
-.brand{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:12px}
-.tabs button{font:inherit;font-weight:500;border:0;background:transparent;color:var(--muted);padding:10px 0;border-radius:9px;cursor:pointer}
-.tabs button[aria-selected="true"],.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
-.tabs.two{grid-template-columns:1fr 1fr}
-.tabs.two button{min-height:44px}
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
-.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--coral-deep);font-weight:500}
-h1{font-size:44px;line-height:1;font-weight:300;margin:6px 0 0;letter-spacing:-.02em}
-h1 span{font-size:18px;color:var(--muted);letter-spacing:0}
-h2{font-size:18px;font-weight:500;margin:0}
-p{margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.4;font-weight:400;-webkit-text-size-adjust:100%}
+#app{height:var(--vh);max-width:440px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;
+  padding:env(safe-area-inset-top,0px) max(var(--gut),env(safe-area-inset-right,0px)) 0 max(var(--gut),env(safe-area-inset-left,0px))}
+.screen{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.head{flex:none;position:relative;padding-top:12px}
+.mid{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;scrollbar-width:none}
+.mid::-webkit-scrollbar{display:none}
+.mid>*{flex-shrink:0}
+/* on a very short screen the middle scrolls; its lower edge fades so it is clear there is more */
+.mid.fade{padding-bottom:12px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent)}
+.foot{flex:none;display:flex;flex-direction:column;padding-top:8px;padding-bottom:max(12px,var(--safe-b))}
+.tabbed .foot{padding-bottom:8px}
+.grow{flex:1 1 0}
+.vh{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* type */
+p,h1,h2{margin:0}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--coral-deep);font-weight:500}
+.label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500}
+h1{font-size:40px;line-height:1.05;font-weight:300;letter-spacing:-.02em;margin-top:4px;outline:none}
+h1 span{font-size:17px;color:var(--muted);letter-spacing:0}
+h1.sub{font-size:28px;line-height:1.15}
 .muted{color:var(--muted);font-size:14px}
-.stack{display:flex;flex-direction:column;gap:12px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
-.prompt{font-size:19px;line-height:1.4;font-weight:300;text-wrap:balance}
-.notice{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}
-.seg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.seg:first-of-type{border-top:0}
-.seg div{min-width:0}
-.seg small{display:block;color:var(--muted);font-size:13px}
-.step{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
-.step button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:18px;cursor:pointer;line-height:1}
-.step b{min-width:52px;text-align:center;font-weight:500}
-.total{display:flex;justify-content:space-between;font-weight:500;border-top:1px solid var(--line);padding-top:12px;font-variant-numeric:tabular-nums}
-.primary{font:inherit;font-weight:500;background:var(--coral-deep);color:var(--on-coral);border:0;border-radius:12px;padding:14px;cursor:pointer;width:100%}
-.primary[disabled]{opacity:.45;cursor:default}
-.ghost{font:inherit;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
-.donebadge{color:var(--done);font-weight:500}
-input[type=text],textarea{font:inherit;width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px}
-textarea{min-height:96px;resize:vertical}
-label.check{display:flex;gap:10px;align-items:center}
-label.check input{width:20px;height:20px;accent-color:var(--coral-deep)}
-.phase{display:flex;flex-direction:column;gap:8px}
-.phase header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
-.cell{aspect-ratio:1;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.cell.done{background:var(--coral);border-color:var(--coral);color:var(--on-coral)}
-.cell.today{border:2px solid var(--coral-deep);color:var(--ink);font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:26px;font-weight:300;font-variant-numeric:tabular-nums}
-.stats span{font-size:12px;color:var(--muted)}
-.rules{padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
-.member{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.member:first-of-type{border-top:0}
-.member .name{font-weight:500;min-width:0;overflow-wrap:anywhere}
-.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--coral);border-radius:4px}
-.member .d{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid var(--muted);margin-right:5px}
-.dot.on{background:var(--done);border-color:var(--done)}
-.demo{border:1px dashed var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
-.demo .row{display:flex;gap:8px;flex-wrap:wrap}
-/* Guided timer: bowl chooser in the Practice card, and the running view that replaces Today while the timer is on. */
-.ghost[disabled]{opacity:.45;cursor:default}
-.art{display:block;margin:0 auto;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25))}
-.bigbowl{display:block;margin:0 auto;padding:6px;border:0;background:transparent;border-radius:50%;cursor:pointer}
-.bowlrow{position:relative;max-width:100%;min-width:0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.tile{flex:0 0 auto;font:inherit;font-size:13px;font-weight:500;color:var(--muted);background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:8px 8px 6px;min-width:80px;min-height:44px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
-.tile[aria-pressed="true"]{background:var(--soft);border-color:var(--coral-deep);color:var(--ink)}
-.bowlrow .div{flex:0 0 1px;align-self:center;height:56px;background:var(--line);margin:0 4px}
+.prompt{font-size:20px;line-height:1.35;font-weight:300;text-wrap:pretty}
 .center{text-align:center}
-.big{font-size:72px;line-height:1;font-weight:300;text-align:center;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.big b{font-weight:300}
-.big span{display:block;font-size:14px;color:var(--muted);letter-spacing:0;line-height:1.5}
-input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--coral-deep);cursor:pointer}
-input[type=number],select{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;min-height:44px}
-input[type=number]{width:96px;text-align:center}
-.field{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.field label{min-width:0}
-.set{border-top:1px solid var(--line);padding-top:12px;min-width:0;display:flex;flex-direction:column;gap:8px}
-.set label.check{min-height:44px}
-.pct{color:var(--muted);font-variant-numeric:tabular-nums}
-.volrow{display:flex;align-items:center;gap:10px}.volrow input{flex:1;min-width:0}.volrow .pct{min-width:44px;text-align:right}
-.ring{position:relative;width:190px;height:190px;margin:0 auto}
+.mt8{margin-top:8px}.mt16{margin-top:16px}.mt24{margin-top:24px}.mt32{margin-top:32px}
+.clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.one{min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* controls */
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--coral-deep);outline-offset:2px}
+.primary{flex:none;width:100%;height:54px;border-radius:27px;background:var(--coral-deep);color:var(--on-coral);font-weight:500}
+.primary[disabled]{background:var(--soft);color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--edge);cursor:default}
+.pill{flex:none;width:100%;height:48px;border-radius:24px;box-shadow:inset 0 0 0 1.5px var(--edge);padding:0 20px}
+.link{min-height:44px;padding:0 8px;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.link[disabled]{color:var(--edge);text-decoration:none;cursor:default}
+.icon{width:44px;height:44px;display:grid;place-items:center;color:var(--muted)}
+.icon svg{width:22px;height:22px}
+svg.ic{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.head .icon{position:absolute;right:-11px;top:6px}
+.head .eyebrow{padding-right:40px}
+input[type=text],textarea,select,#s-type{font:inherit;border:1.5px solid var(--edge);background:var(--bg);color:var(--ink);border-radius:12px}
+input[type=text]{width:100%;height:48px;padding:0 12px}
+select{height:44px;padding:0 8px 0 10px;max-width:52%}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:15px;border:1.5px solid var(--edge);background:var(--bg);position:relative;margin:0;cursor:pointer}
+.sw::before{content:"";position:absolute;top:3.5px;left:3.5px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.sw:checked{border-color:var(--coral-deep);background:var(--soft)}
+.sw:checked::before{background:var(--coral-deep);transform:translateX(20px)}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;width:100%;text-align:left}
+.row.tall{min-height:56px}
+.row .rv{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;flex:none}
+.row .rv svg{width:18px;height:18px}
+.row .rv.next{color:var(--coral-deep)}
+.rows.lined .row+.row{border-top:1px solid var(--line)}
+
+/* header of a sub screen */
+.bar44{flex:none;height:44px;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.back{height:44px;min-width:44px;display:flex;align-items:center;gap:2px;margin-left:-7px;padding-right:8px;color:var(--muted);position:relative;z-index:1}
+.back svg{width:22px;height:22px}
+@media (max-width:350px){.back span{display:none}} /* very narrow phones: the arrow alone, so the header does not crowd */
+.bartitle{position:absolute;left:0;right:0;margin:0;text-align:center;font-size:17px;line-height:44px;font-weight:500;letter-spacing:0;pointer-events:none}
+.bar44 .icon{margin-right:-11px}
+.switch{display:flex;height:36px;padding:2px;border-radius:18px;background:var(--soft)}
+.switch button{height:32px;padding:0 12px;border-radius:16px;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap}
+.switch button[aria-pressed="true"]{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
+
+/* bottom tab bar */
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(3,1fr);height:calc(56px + var(--safe-b));padding-bottom:var(--safe-b);border-top:1px solid var(--line);margin:0 calc(var(--gut) * -1)}
+.tabbar button{height:56px;font-size:14px;font-weight:500;color:var(--muted)}
+.tabbar button[aria-selected="true"]{color:var(--ink);box-shadow:inset 0 2px 0 var(--ink)}
+
+/* Today */
+.notice{margin-top:12px;padding-left:12px;border-left:2px solid var(--coral-deep);font-size:14px}
+.notice+.label{margin-top:16px}
+.sankbtn{display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:48px;text-align:left}
+.sankbtn .add{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.summary{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:4px;min-height:44px;margin-top:4px;text-align:center}
+.doneblk{min-height:106px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.doneline{color:var(--done);font-weight:500}
+
+/* Practice */
+.art{display:block;margin:0 auto;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25))}
+.mid>.bigbowl{flex:1000 1 110px;min-height:110px;max-height:210px;width:100%;position:relative;margin-top:8px}
+.bigbowl img{position:absolute;inset:0;width:100%;height:100%}
+.bowlrow{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:8px calc(var(--gut) * -1) 0;padding:2px var(--gut);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.bowlrow::-webkit-scrollbar{display:none}
+.tile{flex:0 0 68px;height:80px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:500;color:var(--muted)}
+.tile img{width:48px;height:48px}
+.tile[aria-pressed="true"]{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--coral-deep)}
+.bowlrow .div{flex:0 0 1px;height:40px;background:var(--line);margin:0 4px}
+#bowl-detail{min-height:20px;margin-top:4px}
+.volrow{display:flex;align-items:center;gap:10px;height:44px;margin-top:4px}
+.volrow input{flex:1;min-width:0;accent-color:var(--muted)}
+.volrow .pct{min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.len{margin-top:12px}
+.numbox{height:68px;display:grid;place-items:center}
+.num{font-size:64px;line-height:68px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:center;min-width:140px}
+#s-type{width:190px;height:68px;padding:0;font-size:64px;line-height:1;font-weight:300;letter-spacing:-.02em;text-align:center;-moz-appearance:textfield;appearance:textfield}
+#s-type::-webkit-outer-spin-button,#s-type::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.ctl{height:52px;display:flex;align-items:center}
+.partsrow{display:grid;grid-template-columns:1fr 20px;column-gap:8px;row-gap:6px;align-items:center;width:100%;text-align:left}
+.pbar{grid-column:1;display:flex;gap:2px;height:4px}
+.pbar i{display:block;height:4px;border-radius:2px;background:var(--muted);min-width:0}
+.pline{grid-column:1;font-size:14px;line-height:1.3;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.partsrow svg{grid-column:2;grid-row:1 / span 2;width:20px;height:20px;color:var(--muted)}
+.hint{min-height:40px;margin-top:4px}
+.foot .link{align-self:center;margin-top:4px}
+
+/* Journal */
+.mid>textarea{flex:1 1 96px;min-height:96px;width:100%;resize:none;padding:12px 14px;border-radius:14px}
+#j-saved{min-height:20px;text-align:right;margin-top:4px}
+#jnote{margin-top:4px}
+
+/* Timer */
+.guide{min-height:59px;margin-top:6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.mid>.ring{flex:1000 1 150px;min-height:150px;max-height:240px;width:100%;position:relative;margin-top:12px}
 .ring svg{position:absolute;inset:0;width:100%;height:100%}
-.ring circle{fill:none;stroke-width:6;stroke:var(--line)}
+.ring circle{fill:none;stroke-width:5;stroke:var(--line)}
 .ring #t-ring{stroke:var(--coral);stroke-linecap:round}
-.ring img{position:absolute;inset:0;margin:auto}
-h1.part{font-size:36px;line-height:1.1;margin-bottom:6px}
-.clock{font-size:76px;line-height:1;font-weight:300;text-align:center;letter-spacing:-.02em;font-variant-numeric:tabular-nums;padding:12px 0 4px}
-.run{text-align:center}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pair .ghost,.stack>.ghost{border-radius:12px;min-height:48px}
-.quiet{font-size:13px;color:var(--muted);text-align:center}
-details.credits{font-size:13px;color:var(--muted)}
-details.credits summary{cursor:pointer;padding:12px 0}
-details.credits div{display:flex;flex-direction:column;gap:10px}
+.ring img{position:absolute;inset:0;margin:auto;height:58%;width:auto;aspect-ratio:1}
+.clock{font-size:56px;line-height:1;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:8px}
+.bar{display:block;height:3px;background:var(--soft);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--coral);border-radius:2px}
+.mid>.bar{margin:6px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{font-size:12px;line-height:1.4;color:var(--muted);text-align:center;min-height:34px;margin-top:8px}
+.mid>.endbowl{flex:1000 1 110px;min-height:110px;max-height:180px;position:relative;margin:12px 0 16px}
+.endbowl img{position:absolute;inset:0;width:100%;height:100%}
+.foot>.pill+.pill,.foot>.primary+.pill{margin-top:8px}
+
+/* Journey */
+.gridblock{background:var(--surface);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.phase header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;line-height:20px;margin-bottom:6px}
+.phase h2{font-size:14px;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(10,minmax(0,28px));justify-content:space-between}
+.cell{aspect-ratio:1;border-radius:50%;border:1.5px solid var(--edge);display:grid;place-items:center;font-size:12px;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums}
+.cell.done{background:var(--coral);border-color:var(--coral);color:var(--on-coral)}
+.cell.today{border-color:var(--ink);color:var(--ink);font-weight:600}
+
+/* Cohort */
+.cohort{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;margin-top:16px}
+.mate{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:8px;row-gap:6px;padding:8px 0;font-size:14px;line-height:20px;position:relative}
+.mate .name{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mate .d{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mate .bar{grid-column:1 / -1}
+.mate .bar i{background:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--edge)}
+.dot.on{background:var(--done);border-color:var(--done)}
+
+/* Bottom sheets */
+#sheet{position:fixed;inset:0;z-index:10}
+.backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.panel{position:absolute;left:0;right:0;bottom:0;max-width:440px;margin:0 auto;max-height:calc(var(--vh) * .85);display:flex;flex-direction:column;
+  background:var(--surface);border-radius:20px 20px 0 0;padding:20px var(--gut) max(16px,var(--safe-b));animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}.sw::before{transition:none}}
+.panel h2{flex:none;font-size:17px;font-weight:500;outline:none;margin-bottom:8px}
+.panel .body{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.panel .body>*{flex-shrink:0}
+.panel .primary,.panel .closer{margin-top:16px}
+.panel select,.panel input[type=text]{background:var(--surface)}
+.seg{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px}
+.step{display:flex;align-items:center;font-variant-numeric:tabular-nums}
+.step button{width:44px;height:44px;display:grid;place-items:center}
+.step button span{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--edge);display:grid;place-items:center;line-height:1}
+.step b{min-width:60px;text-align:center;font-weight:500}
+.total{display:flex;justify-content:space-between;font-weight:500;margin-top:8px;padding-right:8px;font-variant-numeric:tabular-nums}
+.rules{padding-left:18px;margin:0;display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--muted)}
+.credits{display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--muted)}
+.panel .pill+.pill{margin-top:8px}
 </style>
 
 <div id="app"></div>
+<div id="sheet" hidden></div>
+<div id="live" class="vh" aria-live="polite"></div>
 
 <script>
 const PROMPTS=[
@@ -185,90 +276,145 @@ function fresh(){const plan={};SEGS.forEach(s=>plan[s[0]]=s[3]);
 let S=fresh();
 try{const raw=localStorage.getItem('sadhana-proto');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
 if(!BOWLS.some(b=>b[0]===S.bowl))S.bowl='full';
+// The journal is kept per calendar day, as {day: sadhana day, text}, so a phase that starts again never writes over an earlier entry.
+// Older saved journals were plain text kept per sadhana day; for those the old key is used as both the calendar day and the sadhana day.
+function migrate(){
+  const j=S.journal&&typeof S.journal==='object'?S.journal:{},out={};
+  Object.keys(j).forEach(k=>{const v=j[k];
+    if(typeof v==='string'){if(v.trim())out[k]={day:Number(k),text:v};}
+    else if(v&&typeof v.text==='string')out[k]={day:Number(v.day)||Number(k),text:v.text};});
+  // An old entry for the day that is open now moves to today's calendar day, so it still opens as today's entry.
+  if(typeof j[S.day]==='string'&&S.day!==S.cal&&out[S.day]&&!out[S.cal]){out[S.cal]=out[S.day];delete out[S.day];}
+  S.journal=out;
+}
+migrate();
 function save(){try{localStorage.setItem('sadhana-proto',JSON.stringify(S));}catch(e){}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=id=>document.getElementById(id);
 const total=()=>SEGS.reduce((a,s)=>a+S.plan[s[0]],0);
 const planned=()=>S.mode==='single'?S.single:total(); // minutes the student is about to practise
 const kindOf=t=>t>=MIN_FULL?'full':t>=MIN_SHORT?'short':'none';
-const HINT={full:'',short:'<p class="muted">This is below the 30 minute minimum. It counts only as a short practice for a travel, sick or hard day.</p>',
-  none:'<p class="muted">A practice needs at least 10 minutes to count.</p>'};
-const logText=k=>k==='short'?'I did a short practice without the timer':'I practised without the timer';
+const HINT={full:'',short:'Under 30 minutes counts as a short practice. Fine for travel, sick or hard days.',none:'Choose 10 minutes or more.'};
 const bowlOf=id=>BOWLS.find(b=>b[0]===id)||BOWLS[1];
 const art=(id,px,lazy)=>`<img class="art" src="photos/photo_${id}.png" alt="" width="${px}" height="${px}"${lazy?' loading="lazy"':''}>`;
 const phaseOf=d=>PHASES[Math.min(3,Math.floor((d-1)/10))];
+const entryText=()=>((S.journal[S.cal]||{}).text)||'';
+
+// View state. None of it is saved, so a reload always returns to the tab.
+let V=null;            // the open sub screen: 'practice', 'settings', 'journal', or null for the tab screens
+let settingsBack=null; // where Back on Settings returns to: null (Today) or 'practice'
+let sheet=null, opener='', lastKey='', liveT=0, jT=0;
+// One hidden line that screen readers speak: part changes and the way a practice ended.
+function say(t){const l=$('live');if(!l)return;l.textContent='';clearTimeout(liveT);liveT=setTimeout(()=>{l.textContent=t;},60);}
 
 function nextMorning(){
   if(S.day>40)return;
   if(S.done){
-    S.msg=`Day ${S.day} is complete.`; S.day++; S.missRun=0;
-    if(S.day>40)S.msg='';
+    S.msg=''; S.day++; S.missRun=0;
   }else{
     S.missRun++;
-    if(S.missRun===1){S.extra++;S.msg=`You missed a day. Day ${S.day} stays open and one day is added at the end.`;}
-    else if(S.missRun===2){const p=phaseOf(S.day);S.day=p.from;Object.keys(S.minutes).forEach(d=>{if(d>=p.from)delete S.minutes[d];});S.msg=`You missed two days in a row. The ${p.n} phase starts again from Day ${p.from}.`;}
-    else{S.day=1;S.extra=0;S.minutes={};S.msg='You missed three days in a row. The sadhana starts again from Day 1.';}
+    if(S.missRun===1){S.extra++;S.msg=`Welcome back. Day ${S.day} is waiting, and one day is added at the end.`;}
+    else if(S.missRun===2){const p=phaseOf(S.day);S.day=p.from;Object.keys(S.minutes).forEach(d=>{if(d>=p.from)delete S.minutes[d];});S.msg=`Welcome back. After two missed days in a row, ${p.n} begins again at Day ${p.from}. Your journal is kept.`;}
+    else{S.day=1;S.extra=0;S.minutes={};S.msg='Welcome back. After three missed days in a row, the sadhana begins again at Day 1. Your journal is kept.';}
   }
   S.done=false;S.shared=false;S.cal++;
 }
 
+const ICON={
+  gear:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  chev:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  back:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'};
+const gearBtn=()=>`<button class="icon" data-go="settings" id="go-settings" aria-label="Settings">${ICON.gear}</button>`;
+const backBtn=(to,focus)=>`<button class="back" data-back id="back"${focus?' data-focus':''} aria-label="Back to ${to}">${ICON.back}<span>${to}</span></button>`;
+const navRow=(name,text)=>`<button class="row" data-sheet="${name}" id="open-${name}"><span>${text}</span><span class="rv">${ICON.chev}</span></button>`;
+
 function viewToday(){
-  if(S.day>40)return `<div><p class="eyebrow">Complete</p><h1>40 days</h1></div>
-   <div class="card"><p class="prompt">You did it. Who are you now?</p>
-   <p class="muted">It took you ${S.cal-1} calendar days. The real app could invite the student to the next programme here.</p></div>`+demo();
-  const p=phaseOf(S.day), pi=PHASES.indexOf(p)+1, one=S.mode==='single', kind=kindOf(planned()), bw=bowlOf(S.bowl);
-  return `<div><p class="eyebrow">Phase ${pi} · ${p.n} · ${p.s}</p><h1>Day ${S.day} <span>of 40</span></h1></div>
-  ${S.msg?`<p class="notice">${esc(S.msg)}</p>`:''}
-  <div class="card"><p class="eyebrow">This morning's prompt</p><p class="prompt">${esc(PROMPTS[S.day-1])}</p></div>
-  <div class="card"><h2>My sankalpa</h2>
-   <input type="text" id="sankalpa" placeholder="I trust my own voice." value="${esc(S.sankalpa)}"></div>
-  <div class="card"><h2>Practice</h2>
-   <div class="tabs two" role="group" aria-label="Way to practise">${[['guided','Guided practice'],['single','Single timer']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${S.mode===m[0]}">${m[1]}</button>`).join('')}</div>
-   ${one?`<p class="big"><b id="s-num">${S.single}</b><span id="s-unit">${S.single===1?'minute':'minutes'}</span></p>
-    <input type="range" id="s-range" min="1" max="60" step="1" value="${Math.min(S.single,60)}" aria-label="Minutes of practice">
-    <div class="field"><label for="s-type">Or type the minutes, up to 600</label><input type="number" id="s-type" min="1" max="600" step="1" inputmode="numeric" value="${S.single}"></div>
-    <div class="field"><label for="every">Bell during the practice</label><select id="every"><option value="0">Off</option>${EVERY.map(m=>`<option value="${m}"${S.every===m?' selected':''}>Every ${m} min</option>`).join('')}</select></div>`
-   :`<div>${SEGS.map(s=>`<div class="seg"><div>${s[1]}<small>${s[2]}</small></div>
-     <div class="step"><button data-seg="${s[0]}" data-d="-1" aria-label="Less ${s[1]}">−</button><b>${S.plan[s[0]]} min</b><button data-seg="${s[0]}" data-d="1" aria-label="More ${s[1]}">+</button></div></div>`).join('')}</div>
-   <div class="total"><span>Total</span><span>${total()} min</span></div>`}
-   <div id="hint">${HINT[kind]}</div>
-   ${S.done?'<p class="donebadge">Practice logged for today.</p>'
-     :`<div class="set"><p class="muted center">Bell. Tap a bowl to hear it.</p>
-       <button class="bigbowl" id="ring" aria-label="Ring the ${bw[1]} bowl">${art(bw[0],150)}</button>
-       <div class="bowlrow" role="group" aria-label="Choose a bowl">${BOWLS.map(b=>`${b[0]===CRYSTAL?'<i class="div" aria-hidden="true"></i>':''}<button class="tile" data-bowl="${b[0]}" aria-pressed="${S.bowl===b[0]}">${art(b[0],62,true)}<span>${b[1]}</span></button>`).join('')}</div>
-       <p class="muted center" id="bowl-detail">${bw[2]}</p>
-       <div class="volrow"><label for="vol" class="muted">Volume</label><input type="range" id="vol" min="5" max="100" step="1" value="${S.vol}"><span class="pct" id="vol-out">${S.vol}%</span></div></div>
-      <div class="set"><p class="eyebrow">Bell settings</p>
-       <div class="field"><label for="strikes">Start and end bell</label><select id="strikes"><option value="1">One strike</option><option value="3"${S.strikes===3?' selected':''}>Three strikes</option></select></div>
-       <label class="check" for="startbell"><input type="checkbox" id="startbell" ${S.startBell?'checked':''}>Ring at the start</label></div>
-      <button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin practice</button>
-      <button class="ghost" id="log" ${kind==='none'?'disabled':''}>${logText(kind)}</button>`}
+  if(S.day>40)return `<div class="head">${gearBtn()}<p class="eyebrow">Complete</p><h1 tabindex="-1" data-focus>40 days</h1></div>
+   <div class="mid"><p class="prompt mt24">You did it. Who are you now?</p>
+   <p class="muted mt16">It took you ${S.cal-1} calendar days.</p></div>
+   <div class="foot"><button class="row" data-go="journal" id="go-journal"><span>Journal</span><span class="rv">${ICON.chev}</span></button></div>`;
+  const p=phaseOf(S.day), pi=PHASES.indexOf(p)+1, kind=kindOf(planned()), bw=bowlOf(S.bowl), written=!!entryText().trim(), sk=S.sankalpa.trim();
+  return `<div class="head">${gearBtn()}<p class="eyebrow">Phase ${pi} · ${p.n}</p><h1 tabindex="-1" data-focus>Day ${S.day} <span>of 40</span></h1></div>
+  <div class="mid fade">
+   ${S.msg?`<p class="notice">${esc(S.msg)}</p>`:''}
+   <p class="label mt24">Today's prompt</p><p class="prompt mt8">${esc(PROMPTS[S.day-1])}</p>
+   <div class="mt16"><button class="sankbtn" id="sank-edit"><span class="label">My sankalpa</span><span id="sank-text" class="${sk?'clamp2':'add muted'}">${esc(sk||'Add your sankalpa')}</span></button>
+    <input type="text" id="sankalpa" hidden aria-label="My sankalpa" placeholder="I trust my own voice." value="${esc(S.sankalpa)}"></div>
   </div>
-  <div class="card"><h2>Reflect</h2><p class="muted">This journal is yours alone. It is kept only on this phone. Samasti cannot see it, and neither can your cohort.</p>
-   <textarea id="journal" placeholder="Three to five sentences about what the practice is surfacing.">${esc(S.journal[S.day]||'')}</textarea>
-   <button class="ghost" id="jdl">Download my journal</button><p class="muted" id="jnote">Saves every entry so far as a text file. Download it now and then, so you still have it if you change phones.</p></div>
-  <div class="card"><label class="check" for="shared"><input type="checkbox" id="shared" ${S.shared?'checked':''}>I shared in the cohort group today.</label></div>`+demo();
+  <div class="foot">
+   ${S.done?`<div class="doneblk"><p class="doneline">Today is done.</p><p class="muted">${mins(S.minutes[S.day]||0)} practised.</p></div>`
+    :`<button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin</button>
+     <p class="summary muted"><span>${S.mode==='single'?'Single timer':'Guided'}, ${planned()} min, ${bw[1]} bowl${kind==='none'?'. '+HINT.none:''}</span><button class="link" data-go="practice" id="go-practice">Change</button></p>`}
+   <div class="rows lined">
+    <button class="row" data-go="journal" id="go-journal"><span>Journal</span><span class="rv${S.done&&!written?' next':''}">${written?'Written':S.done?'Next':''}${ICON.chev}</span></button>
+    <label class="row" for="shared"><span>I shared in the group today</span><input type="checkbox" class="sw" id="shared" ${S.shared?'checked':''}></label>
+   </div>
+  </div>`;
 }
-// The whole journal as plain text, one entry per day with that day's prompt above it.
+const partsLine=()=>SEGS.map(s=>`${s[1]} ${S.plan[s[0]]}`).join(' · ');
+function viewPractice(){
+  const one=S.mode==='single', kind=kindOf(planned()), bw=bowlOf(S.bowl), n=SEGS.filter(s=>S.plan[s[0]]>0).length;
+  return `<div class="bar44">${backBtn('Today',true)}
+   <div class="switch" role="group" aria-label="Way to practise">${[['guided','Guided'],['single','Single timer']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${S.mode===m[0]}">${m[1]}</button>`).join('')}</div>${gearBtn()}</div>
+  <div class="mid fade">
+   <button class="bigbowl" id="ring" aria-label="Ring the ${bw[1]} bowl">${art(bw[0],210)}</button>
+   <div class="bowlrow" role="group" aria-label="Choose a bowl">${BOWLS.map(b=>`${b[0]===CRYSTAL?'<i class="div" aria-hidden="true"></i>':''}<button class="tile" data-bowl="${b[0]}" aria-pressed="${S.bowl===b[0]}">${art(b[0],48,true)}<span>${b[1]}</span></button>`).join('')}</div>
+   <p class="muted center" id="bowl-detail">${bw[2]}</p>
+   <div class="volrow"><label for="vol" class="muted">Volume</label><input type="range" id="vol" min="5" max="100" step="1" value="${S.vol}"><span class="pct muted" id="vol-out">${S.vol}%</span></div>
+   <div class="grow"></div>
+   <div class="len">${one?`<div class="numbox"><button class="num" id="s-num" aria-describedby="s-unit">${S.single}</button>
+      <input type="number" id="s-type" hidden min="1" max="600" step="1" inputmode="numeric" aria-label="Minutes of practice, 1 to 600" value="${S.single}"></div>
+     <p class="muted center" id="s-unit">${S.single===1?'minute':'minutes'} · tap to type</p>
+     <div class="ctl"><input type="range" id="s-range" min="1" max="60" step="1" value="${Math.min(S.single,60)}" aria-label="Minutes of practice"></div>`
+    :`<div class="numbox"><p class="num">${total()}</p></div>
+     <p class="muted center">${total()===1?'minute':'minutes'} · ${n} ${n===1?'part':'parts'}</p>
+     <div class="ctl"><button class="partsrow" data-sheet="parts" id="open-parts" aria-label="Edit the parts. ${partsLine()}">
+      <span class="pbar">${SEGS.map(s=>`<i style="flex:${S.plan[s[0]]} 1 0"></i>`).join('')}</span><span class="pline">${partsLine()}</span>${ICON.chev}</button></div>`}</div>
+   <p class="hint muted center" id="hint">${HINT[kind]}</p>
+  </div>
+  <div class="foot">${S.done?'<div class="doneblk center"><p class="doneline">Today is done.</p></div>'
+   :`<button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin</button>
+    <button class="link" id="log" ${kind==='none'?'disabled':''}>I already practised today</button>`}</div>`;
+}
+function viewSettings(){
+  return `<div class="bar44">${backBtn(settingsBack==='practice'?'Practice':'Today')}<h1 class="bartitle" tabindex="-1" data-focus>Settings</h1></div>
+  <div class="mid">
+   <div class="rows mt16">
+    <div class="row tall"><label for="strikes">Bells at start and end</label><select id="strikes"><option value="1">One strike</option><option value="3"${S.strikes===3?' selected':''}>Three strikes</option></select></div>
+    <label class="row tall" for="startbell"><span>Ring a bell when I begin</span><input type="checkbox" class="sw" id="startbell" ${S.startBell?'checked':''}></label>
+    <div class="row tall"><label for="every">Bell during a single timer</label><select id="every"><option value="0">Off</option>${EVERY.map(m=>`<option value="${m}"${S.every===m?' selected':''}>Every ${m} min</option>`).join('')}</select></div>
+   </div>
+   <div class="rows mt32">${navRow('rules','How missed days work')}${navRow('credits','Sound and photo credits')}${navRow('test','Test controls')}</div>
+  </div>`;
+}
+function viewJournal(){
+  return `<div class="bar44">${backBtn('Today')}<h1 class="bartitle" tabindex="-1" data-focus>Journal</h1></div>
+  <div class="mid">
+   <p class="muted clamp2 mt8">${esc(PROMPTS[Math.min(S.day,40)-1])}</p>
+   <p class="muted mt8">Only you can read this. It stays on this phone. Samasti cannot see it.</p>
+   <textarea id="journal" class="mt16" aria-label="Today's journal entry" placeholder="Three to five sentences about what the practice is surfacing.">${esc(entryText())}</textarea>
+   <p class="muted" id="j-saved" role="status"></p>
+  </div>
+  <div class="foot"><button class="pill" id="jdl">Save a copy of my journal</button><p class="muted center one" id="jnote" role="status"></p></div>`;
+}
+// The whole journal as plain text, in calendar order, each entry under its sadhana day and that day's prompt.
 function journalText(){
-  const days=Object.keys(S.journal).map(Number).filter(d=>(S.journal[d]||'').trim()).sort((a,b)=>a-b);
-  if(!days.length)return '';
+  const keys=Object.keys(S.journal).map(Number).filter(k=>((S.journal[k]||{}).text||'').trim()).sort((a,b)=>a-b);
+  if(!keys.length)return '';
   return ['My 40 Day Sadhana journal','Samasti Yoga',S.sankalpa.trim()?'\nMy sankalpa: '+S.sankalpa.trim():'',
-    ...days.map(d=>`\nDay ${d}, ${phaseOf(d).n}\n${PROMPTS[d-1]}\n\n${S.journal[d].trim()}`)].filter(x=>x!=='').join('\n')+'\n';
+    ...keys.map(k=>{const e=S.journal[k],d=Math.max(1,Math.min(40,Number(e.day)||k));return `\nDay ${d}, ${phaseOf(d).n}\n${PROMPTS[d-1]}\n\n${e.text.trim()}`;})].filter(x=>x!=='').join('\n')+'\n';
 }
 // On a phone the share sheet opens, so the file can go to Files, Notes or an email. On a computer the file is simply downloaded.
 async function downloadJournal(){
-  const t=journalText(),note=document.getElementById('jnote'),name='sadhana-journal.txt';
-  if(!t){if(note)note.textContent='There is nothing to download yet. Write your first entry above.';return;}
+  const t=journalText(),note=$('jnote'),name='sadhana-journal.txt';
+  if(!t){if(note)note.textContent='Nothing to save yet. Write an entry first.';return;}
   try{const f=new File([t],name,{type:'text/plain'});
     if(navigator.maxTouchPoints>0&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My Sadhana journal'});return;}
   }catch(e){if(e&&e.name==='AbortError')return;} // the student closed the share sheet; anything else falls through to a plain download
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  if(note)note.textContent='Your journal was saved as '+name+'.';
+  if(note)note.textContent='Saved as '+name+'.';
 }
-function demo(){return `<div class="demo"><p class="muted"><strong>Prototype controls.</strong> Time is simulated here. Go to the next morning without logging to see what a missed day does.</p>
-  <div class="row"><button class="ghost" id="next">Go to next morning</button><button class="ghost" id="reset">Start over</button></div>
-  <label class="check" for="fast"><input type="checkbox" id="fast" ${S.fast?'checked':''}>Test speed: one minute passes in one second</label></div>`;}
 
 /* ---- Guided timer with bells. Its runtime state lives in T and is never saved, so a reload returns to the normal Today view. ---- */
 const LATE=10000; // a bell that is more than 10 s overdue (tab asleep, phone locked) is skipped instead of ringing late
@@ -317,8 +463,8 @@ function fade(a){const k=a.k,stop=()=>{if(a.k!==k)return;try{a.pause();a.current
 function preview(bowl,short){if(prev)fade(prev);const a=prev=strike(bowl),k=a.k;if(short)setTimeout(()=>{if(a.k===k&&!T)fade(a);},8000);}
 
 // Screen Wake Lock stops the phone from dimming and locking. The browser drops it whenever the page is hidden, so it is asked for again on return.
-const QUIET=()=>noWake?'This phone may lock its screen during practice, and the bells stop when it locks. Touch the screen now and then, or lengthen the screen lock time in your phone settings.':'Keep this screen open. The bells may not ring if the phone is locked.';
-function wakeFailed(){noWake=true;const q=document.getElementById('t-quiet');if(q)q.textContent=QUIET();}
+const QUIET=()=>noWake?'This phone may lock, which stops the bells. Touch the screen now and then, or set a longer screen lock time.':'Keep this screen on. Bells stop if the phone locks.';
+function wakeFailed(){noWake=true;const q=$('t-quiet');if(q)q.textContent=QUIET();}
 async function wakeOn(){wantWake=true;if(!('wakeLock' in navigator)){wakeFailed();return;}try{if(!wake){const w=await navigator.wakeLock.request('screen');noWake=false;
   if(!wantWake||wake){w.release().catch(()=>{});return;} // the timer ended while the browser was still answering
   wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null;});}}catch(e){wakeFailed();}}
@@ -348,13 +494,14 @@ function bells(now){
 function resume(){T.startAt+=Date.now()-T.pausedAt;T.pausedAt=null;T.state='run';wakeOn();clearInterval(T.iv);T.iv=setInterval(tick,250);}
 function finish(late){
   T.pausedAt=T.startAt+T.total;T.state='done';T.mins=Math.round(T.total/T.u);logDay(T.mins);wakeOff();
-  T.bells=late?0:T.strikes;T.nextBell=0;render();tick();
+  T.bells=late?0:T.strikes;T.nextBell=0;say('Practice complete. '+mins(T.mins)+'.');render();tick();
 }
 function endEarly(){
   if(!T.pausedAt)T.pausedAt=Date.now();
   clearInterval(T.iv);wakeOff();T.bells=0;
   T.mins=Math.floor(Math.min(elapsed(),T.total)/T.u); // whole plan minutes practised, paused time left out
   T.state=T.mins>=MIN_SHORT?'ask':'none'; // never logged without asking, so a slip of the finger on End can be undone
+  say('Practice ended. You practised for '+mins(T.mins)+'.');
 }
 function tick(){
   if(!T)return;bells(Date.now());
@@ -365,42 +512,45 @@ function tick(){
   // Bell during a single timer. Skipped when it is overdue, or when under 15 seconds of practice are left (a quarter of a plan minute).
   if(T.every){const n=Math.floor(el/T.every);if(n>T.rung){T.rung=n;if(el-n*T.every<LATE&&T.total-el>T.u/4)strike(T.bowl);}}
   const {i,from}=partAt(el);
-  if(i!==T.i){T.i=i;if(el-from<LATE)strike(T.bowl);render();return;}
+  if(i!==T.i){T.i=i;if(el-from<LATE)strike(T.bowl);say(`Part ${i+1} of ${T.parts.length}. ${T.parts[i].name}.`);render();return;}
   paint();
 }
 // Called four times a second. It changes only the clock, the ring, the bar and the time left, so the buttons are never rebuilt under a finger.
 const RING=590.6; // length of the ring's circle, radius 94
 function paint(){
-  const c=document.getElementById('t-clock');if(!c||!T)return;
+  const c=$('t-clock');if(!c||!T)return;
   const el=Math.min(elapsed(),T.total),{i,from}=partAt(el),s=Math.ceil((from+T.parts[i].ms-el)*60/T.u);
   c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-  const r=document.getElementById('t-ring');if(r)r.setAttribute('stroke-dashoffset',(RING*(1-(el-from)/T.parts[i].ms)).toFixed(1)); // ring: progress through the current part
-  const bar=document.getElementById('t-bar');if(!bar)return; // the single timer has no bar
+  const r=$('t-ring');if(r)r.setAttribute('stroke-dashoffset',(RING*(1-(el-from)/T.parts[i].ms)).toFixed(1)); // ring: progress through the current part
+  const bar=$('t-bar');if(!bar)return; // the single timer has no bar
   bar.style.width=(el/T.total*100)+'%';
-  document.getElementById('t-left').textContent=mins(Math.ceil((T.total-el)/T.u))+' left in total';
+  $('t-left').textContent=mins(Math.ceil((T.total-el)/T.u))+' left in total';
 }
 function viewRun(){
-  const keep='<button class="ghost" id="t-keep">Keep practising</button>';
-  if(T.state==='done')return `${art(T.bowl,150)}<div><p class="eyebrow">Day ${S.day}</p><h1 class="part">Practice complete</h1></div>
-   <div class="card"><p class="prompt">${mins(T.mins)}.</p><p class="donebadge">${T.mins<MIN_FULL?'Logged as a short practice.':'Practice logged for today.'}</p></div>
-   <button class="primary" id="t-close">Done</button>`;
-  if(T.state==='ask')return `<div><p class="eyebrow">Day ${S.day}</p><h1 class="part">Practice ended</h1></div>
-   <div class="card"><p class="prompt">You practised for ${mins(T.mins)}.</p>
-   <p class="muted">${T.mins>=MIN_FULL?'That meets the 30 minute minimum.':'That is below the 30 minute minimum. It can count as a short practice for a travel, sick or hard day.'}</p></div>
-   <button class="primary" id="t-short">${T.mins>=MIN_FULL?'Log this practice':'Log as a short practice'}</button><button class="ghost" id="t-close">Do not log</button>${keep}`;
-  if(T.state==='none')return `<div><p class="eyebrow">Day ${S.day}</p><h1 class="part">Practice ended</h1></div>
-   <div class="card"><p class="prompt">You practised for ${mins(T.mins)}.</p>
-   <p class="muted">A practice needs at least 10 minutes to count, so nothing was logged.</p></div>
-   <button class="primary" id="t-close">Done</button>${keep}`;
+  const keep='<button class="pill" id="t-keep">Keep practising</button>';
+  if(T.state==='done')return `<div class="mid center"><div class="grow"></div><div class="endbowl">${art(T.bowl,180)}</div>
+    <p class="eyebrow">Day ${S.day}</p><h1 class="sub" tabindex="-1" data-focus>Practice complete</h1>
+    <p class="prompt mt16">${mins(T.mins)}.</p><p class="doneline mt8">${T.mins<MIN_FULL?'Counted as a short practice.':'Counted for today.'}</p><div class="grow"></div></div>
+   <div class="foot"><button class="primary" id="t-close">Done</button></div>`;
+  if(T.state==='ask')return `<div class="mid center"><div class="grow"></div>
+    <p class="eyebrow">Day ${S.day}</p><h1 class="sub" tabindex="-1" data-focus>Practice ended</h1>
+    <p class="prompt mt16">You practised for ${mins(T.mins)}.</p>
+    <p class="muted mt8">${T.mins>=MIN_FULL?'That meets the 30 minute minimum.':'That is below the 30 minute minimum. It can count as a short practice for a travel, sick or hard day.'}</p><div class="grow"></div></div>
+   <div class="foot"><button class="primary" id="t-short">${T.mins>=MIN_FULL?'Count this practice':'Count as a short practice'}</button><button class="pill" id="t-close">Don't count this</button>${keep}</div>`;
+  if(T.state==='none')return `<div class="mid center"><div class="grow"></div>
+    <p class="eyebrow">Day ${S.day}</p><h1 class="sub" tabindex="-1" data-focus>Practice ended</h1>
+    <p class="prompt mt16">You practised for ${mins(T.mins)}.</p>
+    <p class="muted mt8">A practice needs at least 10 minutes to count, so nothing was counted.</p><div class="grow"></div></div>
+   <div class="foot"><button class="primary" id="t-close">Done</button>${keep}</div>`;
   const p=T.parts[T.i],nx=T.parts[T.i+1];
-  return `<div><p class="eyebrow">${T.one?'Single timer':`Part ${T.i+1} of ${T.parts.length}`}${T.state==='paused'?' · Paused':''}</p><h1 class="part" aria-live="polite">${p.name}</h1>${p.desc?`<p class="muted">${p.desc}</p>`:''}</div>
-   <div class="card run"><div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="94"/>
+  return `<div class="head center"><p class="eyebrow">${T.one?'Single timer':`Part ${T.i+1} of ${T.parts.length}`}${T.state==='paused'?' · Paused':''}</p><h1 class="sub" tabindex="-1" data-focus>${p.name}</h1>${T.one?'':`<p class="muted guide">${p.desc}</p>`}</div>
+   <div class="mid center"><div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="94"/>
      <circle id="t-ring" cx="100" cy="100" r="94" stroke-dasharray="${RING}" stroke-dashoffset="${RING}" transform="rotate(-90 100 100)"/></svg>${art(T.bowl,120)}</div>
     <p class="clock" id="t-clock">00:00</p>
-    ${T.one?'':`<p class="muted">${nx?'Next: '+nx.name:'This is the last part.'}</p>
-    <div class="bar"><i id="t-bar"></i></div><p class="muted" id="t-left"></p>`}</div>
-   <div class="pair"><button class="primary" id="t-pause">${T.state==='paused'?'Resume':'Pause'}</button><button class="ghost" id="t-end">End</button></div>
-   <p class="quiet" id="t-quiet">${QUIET()}</p>`;
+    ${T.one?'':`<p class="muted mt8">${nx?'Next: '+nx.name:'This is the last part.'}</p>
+    <span class="bar"><i id="t-bar"></i></span><p class="muted" id="t-left"></p>`}<div class="grow"></div></div>
+   <div class="foot"><div class="pair"><button class="pill" id="t-pause">${T.state==='paused'?'Resume':'Pause'}</button><button class="pill" id="t-end">End</button></div>
+   <p class="note" id="t-quiet">${QUIET()}</p></div>`;
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible')return;
@@ -410,99 +560,143 @@ document.addEventListener('visibilitychange',()=>{
 
 function viewJourney(){
   const cur=Math.min(S.day,41);
-  return `<div><p class="eyebrow">Journey</p><h1>${Math.min(cur-1+(S.done?1:0),40)} <span>days practised</span></h1></div>
-  <div class="card"><div class="stats"><div><b>${40+S.extra}</b><span>days in total</span></div><div><b>${S.extra}</b><span>makeup days</span></div><div><b>${S.cal}</b><span>calendar day</span></div></div></div>
-  <div class="card">${PHASES.map(p=>`<div class="phase"><header><h2>${p.n}</h2><span class="muted">${p.s}</span></header><div class="grid">${
-    Array.from({length:10},(_,i)=>{const d=p.from+i;const c=d<cur||(d===cur&&S.done)?'done':d===cur?'today':'';return `<div class="cell ${c}">${d}</div>`;}).join('')}</div></div>`).join('')}</div>
-  <div class="card"><h2>When a day is missed</h2><ul class="rules">
-   <li>One missed day adds one day at the end, and the count waits until it is made up.</li>
-   <li>Two missed days in a row restart the current phase.</li>
-   <li>Three or more missed days in a row restart from Day 1.</li>
-   <li>A short practice of at least 10 minutes counts on travel, sick or hard days.</li></ul></div>
-  <details class="credits"><summary>Sound and photo credits</summary><div>
-   <p>Sounds: Full, Rich, Clear and Bright are single strikes cut from "Cuencos tibetanos al ser percutidos" by Luis Alvaz (CC BY-SA 4.0). Deep and Light are "Tibetan Singing Bowl hit 11inch" and "Tibetan Singing Bowl hit 4.5inch" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Gentle is "SingingBowl1" by BambooBeast (public domain). All trimmed, faded and filtered to remove background noise.</p>
-   <p>Crystal sounds: Frost is the ring-out of "Quartz crystal singing bowl.wav" by juskiddink (CC BY 4.0). Pure is "CrystalBowl_96Khz24bit.wav" by psuess (CC0). Glow is a single strike from "3_Sacral_Crystal" by AnoukJade (CC BY 4.0). Shimmer is "Aud Pure tone 12&quot; #2.m4a" by Asuriya (CC0). All from Freesound, trimmed, faded and filtered the same way.</p>
-   <p>Photographs: Deep and Light, "AVIV TB 0010" and "AVIV TB 0008" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Full, "Singing bowl samye ling" by secretlondon123 (CC BY-SA 2.0). Rich, "Nepal singing bowl" by PLBechly (CC BY-SA 4.0). Clear, "Tibetan bowl 14 cm" by Praewjarat (CC0). Bright, "Singing Bowl from Nepal" by Serg Childed (CC BY-SA 4.0). Gentle, "Klangschale mit Klöppel" by Simon A. Eugster (CC BY-SA 3.0). Frost, "Gefrostete Kristallklangschale by GilaBenz" by DieKlangschale (CC BY-SA 3.0, Wikimedia Commons). Pure, Glow and Shimmer, "kristall-klangschale-crystal-singing-bowl" product photographs by DAN MOI (CC BY-SA 2.0, Flickr). All cut out from their backgrounds and resized.</p>
-   <p>The Tibetan bowls come from Wikimedia Commons and the crystal bowls from Freesound, Wikimedia Commons and Flickr. The photographs illustrate each sound and are not necessarily the bowl that was recorded.</p></div></details>`;
+  return `<div class="head"><p class="eyebrow">Journey</p><h1 tabindex="-1" data-focus>${Math.min(cur-1+(S.done?1:0),40)} <span>days practised</span></h1>
+   <p class="muted mt8">${40+S.extra} days in total · ${S.extra} ${S.extra===1?'day':'days'} added · calendar day ${S.cal}</p></div>
+  <div class="mid"><div class="gridblock">${PHASES.map(p=>`<div class="phase"><header><h2>${p.n}</h2><span class="muted">${p.s}</span></header><div class="grid">${
+    Array.from({length:10},(_,i)=>{const d=p.from+i;const c=d<cur||(d===cur&&S.done)?'done':d===cur?'today':'';return `<div class="cell ${c}">${d}</div>`;}).join('')}</div></div>`).join('')}</div></div>
+  <div class="foot">${navRow('rules','How missed days work')}</div>`;
 }
 function viewCohort(){
   const rows=[['You',S.day>40?40:S.day,S.done],...COHORT];
-  return `<div><p class="eyebrow">Cohort</p><h1>${rows.filter(r=>r[2]).length} <span>of ${rows.length} practised today</span></h1></div>
-  <p class="notice">These six people are placeholders. The real app shows only your own cohort.</p>
-  <div class="card"><div>${rows.map(r=>`<div class="member"><span class="name">${r[0]}</span><span class="bar"><i style="width:${r[1]/40*100}%"></i></span>
-    <span class="d"><span class="dot ${r[2]?'on':''}"></span>Day ${r[1]}</span></div>`).join('')}</div>
-   <p class="muted">A filled dot means that person has practised today. Comments and encouragement stay in the WhatsApp group.</p></div>`;
+  return `<div class="head"><p class="eyebrow">Cohort</p><h1 tabindex="-1" data-focus>${rows.filter(r=>r[2]).length} <span>of ${rows.length} practised today</span></h1></div>
+  <div class="mid"><div class="cohort">${rows.map(r=>`<div class="mate"><span class="dot ${r[2]?'on':''}"></span><span class="name">${r[0]}</span><span class="d">Day ${r[1]}</span>
+    <span class="vh">${r[2]?'practised today':'not yet today'}</span><span class="bar"><i style="width:${r[1]/40*100}%"></i></span></div>`).join('')}</div></div>
+  <div class="foot"><p class="muted center">Placeholder names for now. Encouragement stays in the WhatsApp group.</p></div>`;
 }
+
+/* ---- Bottom sheets. They live outside the rebuilt area, over a dimmed backdrop, and scroll inside themselves. ---- */
+function sheetHTML(name){
+  if(name==='parts')return ['Edit the parts',`${SEGS.map(s=>`<div class="seg"><span>${s[1]}</span>
+     <div class="step"><button data-seg="${s[0]}" data-d="-1" aria-label="Less ${s[1]}"><span>−</span></button><b id="seg-${s[0]}">${S.plan[s[0]]} min</b><button data-seg="${s[0]}" data-d="1" aria-label="More ${s[1]}"><span>+</span></button></div></div>`).join('')}
+    <div class="total"><span>Total</span><span id="p-total">${total()} min</span></div><p class="muted hint" id="p-hint">${HINT[kindOf(total())]}</p>`,'Done'];
+  if(name==='rules')return ['How missed days work',`<ul class="rules">
+   <li>One missed day adds one day at the end, and the count waits until it is made up.</li>
+   <li>Two missed days in a row restart the current phase.</li>
+   <li>Three or more missed days in a row restart from Day 1.</li>
+   <li>A short practice of at least 10 minutes counts on travel, sick or hard days.</li></ul>`,'Close'];
+  if(name==='credits')return ['Sound and photo credits',`<div class="credits">
+   <p>Sounds: Full, Rich, Clear and Bright are single strikes cut from "Cuencos tibetanos al ser percutidos" by Luis Alvaz (CC BY-SA 4.0). Deep and Light are "Tibetan Singing Bowl hit 11inch" and "Tibetan Singing Bowl hit 4.5inch" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Gentle is "SingingBowl1" by BambooBeast (public domain). All trimmed, faded and filtered to remove background noise.</p>
+   <p>Crystal sounds: Frost is the ring-out of "Quartz crystal singing bowl.wav" by juskiddink (CC BY 4.0). Pure is "CrystalBowl_96Khz24bit.wav" by psuess (CC0). Glow is a single strike from "3_Sacral_Crystal" by AnoukJade (CC BY 4.0). Shimmer is "Aud Pure tone 12&quot; #2.m4a" by Asuriya (CC0). All from Freesound, trimmed, faded and filtered the same way.</p>
+   <p>Photographs: Deep and Light, "AVIV TB 0010" and "AVIV TB 0008" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Full, "Singing bowl samye ling" by secretlondon123 (CC BY-SA 2.0). Rich, "Nepal singing bowl" by PLBechly (CC BY-SA 4.0). Clear, "Tibetan bowl 14 cm" by Praewjarat (CC0). Bright, "Singing Bowl from Nepal" by Serg Childed (CC BY-SA 4.0). Gentle, "Klangschale mit Klöppel" by Simon A. Eugster (CC BY-SA 3.0). Frost, "Gefrostete Kristallklangschale by GilaBenz" by DieKlangschale (CC BY-SA 3.0, Wikimedia Commons). Pure, Glow and Shimmer, "kristall-klangschale-crystal-singing-bowl" product photographs by DAN MOI (CC BY-SA 2.0, Flickr). All cut out from their backgrounds and resized.</p>
+   <p>The Tibetan bowls come from Wikimedia Commons and the crystal bowls from Freesound, Wikimedia Commons and Flickr. The photographs illustrate each sound and are not necessarily the bowl that was recorded.</p></div>`,'Close'];
+  return ['Test controls',`<p class="muted">These controls are for testing. They will not be in the students' version. Go to the next morning without practising to see what a missed day does.</p>
+   <button class="pill mt16" id="next">Go to next morning</button><button class="pill" id="reset">Start over</button>
+   <label class="row tall mt8" for="fast"><span>Test speed: one minute passes in one second</span><input type="checkbox" class="sw" id="fast" ${S.fast?'checked':''}></label>`,'Close'];
+}
+function openSheet(name){
+  const h=sheetHTML(name),el=$('sheet');sheet=name;opener=(document.activeElement||{}).id||'';
+  el.innerHTML=`<div class="backdrop" id="sheet-bg"></div><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+   <h2 id="sheet-h" tabindex="-1">${h[0]}</h2><div class="body">${h[1]}</div><button class="${name==='parts'?'primary':'pill closer'}" data-close id="sheet-close">${h[2]}</button></div>`;
+  el.hidden=false;$('app').inert=true;
+  const t=$('sheet-h');if(t)t.focus();
+}
+function closeSheet(){
+  if(!sheet)return;
+  const el=$('sheet');sheet=null;el.innerHTML='';el.hidden=true;$('app').inert=false;
+  render();const o=opener&&$(opener);if(o)o.focus(); // focus goes back to the row that opened the sheet, when it is still on screen
+}
+
 function render(){
-  const tabs=[['today','Today'],['journey','Journey'],['cohort','Cohort']];
-  // While the timer is on, the tabs are hidden and the running view takes the place of Today.
-  if(T){const f=(document.activeElement||{}).id||'';
-    document.getElementById('app').innerHTML=`<p class="brand">Samasti Yoga · 40 Day Sadhana</p><div class="stack">${viewRun()}</div>`;
-    const n=f.startsWith('t-')&&document.getElementById(f);if(n)n.focus(); // the view was rebuilt, so put focus back on the same button
-    paint();save();return;}
-  // The page is rebuilt, so remember which button had focus and how far the bowl row was scrolled, and put both back.
+  const app=$('app'),tabs=[['today','Today'],['journey','Journey'],['cohort','Cohort']];
+  // The screen is rebuilt, so remember which control had focus and how far the bowl row was scrolled, and put both back.
   const f=document.activeElement||{},d=f.dataset||{},row=document.querySelector('.bowlrow'),left=row?row.scrollLeft:null;
-  const again=d.mode?`[data-mode="${d.mode}"]`:d.seg?`[data-seg="${d.seg}"][data-d="${d.d}"]`:d.tab?`[data-tab="${d.tab}"]`:'';
-  document.getElementById('app').innerHTML=`<p class="brand">Samasti Yoga · 40 Day Sadhana</p>
-  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" data-tab="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('')}</div>
-  <div class="stack">${S.tab==='journey'?viewJourney():S.tab==='cohort'?viewCohort():viewToday()}</div>`;
-  const n=again&&document.querySelector(again);if(n)n.focus();
+  const again=f.id?'#'+f.id:d.mode?`[data-mode="${d.mode}"]`:d.tab?`[data-tab="${d.tab}"]`:d.bowl?`[data-bowl="${d.bowl}"]`:'';
+  // While the timer is on it takes the whole screen. Sub screens are full screen too. Only the three tab screens show the tab bar.
+  const key=T?'run:'+(T.state==='paused'?'run':T.state):V||'tab:'+S.tab;
+  if(T)app.innerHTML=`<div class="screen run">${viewRun()}</div>`;
+  else if(V)app.innerHTML=`<div class="screen sub">${V==='practice'?viewPractice():V==='settings'?viewSettings():viewJournal()}</div>`;
+  else app.innerHTML=`<div class="screen tabbed">${S.tab==='journey'?viewJourney():S.tab==='cohort'?viewCohort():viewToday()}</div>
+   <nav class="tabbar" role="tablist" aria-label="Sections">${tabs.map(t=>`<button role="tab" data-tab="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('')}</nav>`;
+  // A new screen: focus moves to its heading, or to Back where there is no heading. The same screen rebuilt: focus stays where it was.
+  let n=null;
+  if(key!==lastKey&&lastKey)n=document.querySelector('[data-focus]');
+  else if(again)n=document.querySelector(again);
+  if(n&&n.focus)n.focus();
+  lastKey=key;
   const r=document.querySelector('.bowlrow'),on=r&&r.querySelector('[aria-pressed="true"]');
   if(r)r.scrollLeft=left!=null?left:on?on.offsetLeft-(r.clientWidth-on.offsetWidth)/2:0; // first time: open with the chosen bowl in view
+  if(T)paint();
   save();
 }
 // Choosing a bowl changes the page in place, so the row keeps its scroll position and the photos are not loaded again.
 function pickBowl(id){
-  S.bowl=id;const b=bowlOf(id),big=document.getElementById('ring');
+  S.bowl=id;const b=bowlOf(id),big=$('ring');
   document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.bowl===id)));
   if(big){big.setAttribute('aria-label','Ring the '+b[1]+' bowl');big.querySelector('img').src='photos/photo_'+id+'.png';}
-  document.getElementById('bowl-detail').textContent=b[2];save();
+  $('bowl-detail').textContent=b[2];save();
 }
 // Typing or sliding the single timer length also changes the page in place, so the slider and the keyboard are not taken away mid use.
 function setSingle(v,from){
-  v=Math.round(Number(v));if(!(v>=1))return;S.single=Math.min(600,v);const k=kindOf(S.single),g=id=>document.getElementById(id);
-  g('s-num').textContent=S.single;g('s-unit').textContent=S.single===1?'minute':'minutes';
-  if(from!=='s-range')g('s-range').value=Math.min(S.single,60);
-  if(from!=='s-type')g('s-type').value=S.single;
-  g('hint').innerHTML=HINT[k];
-  const bg=g('begin'),lg=g('log');if(bg){bg.disabled=k==='none';lg.disabled=k==='none';lg.textContent=logText(k);}
+  v=Math.round(Number(v));if(!(v>=1))return;S.single=Math.min(600,v);const k=kindOf(S.single);
+  $('s-num').textContent=S.single;$('s-unit').textContent=(S.single===1?'minute':'minutes')+' · tap to type';
+  if(from!=='s-range')$('s-range').value=Math.min(S.single,60);
+  if(from!=='s-type')$('s-type').value=S.single;
+  $('hint').textContent=HINT[k];
+  const bg=$('begin'),lg=$('log');if(bg){bg.disabled=k==='none';lg.disabled=k==='none';}
+}
+// The big minutes number and the sankalpa line each swap in place with a text box, and swap back when the box is left.
+function swap(showId,hideId,focus){const a=$(showId),b=$(hideId);if(!a||!b)return;b.hidden=true;a.hidden=false;if(focus){a.focus();if(a.select)a.select();}}
+function leave(t){
+  if(t.id==='s-type'){setSingle(t.value,'');t.value=S.single;swap('s-num','s-type');save();}
+  else if(t.id==='sankalpa'){const x=$('sank-text'),sk=S.sankalpa.trim();
+    if(x){x.textContent=sk||'Add your sankalpa';x.className=sk?'clamp2':'add muted';}swap('sank-edit','sankalpa');save();}
 }
 document.addEventListener('click',e=>{
+  if(e.target.id==='sheet-bg'){closeSheet();return;}
   const b=e.target.closest('button');if(!b)return;
   if(T){
     if(b.id==='t-pause'){if(T.state==='run'){T.pausedAt=Date.now();T.state='paused';wakeOff();}else resume();}
     else if(b.id==='t-end')endEarly();
     else if(b.id==='t-keep')resume();
-    else if(b.id==='t-short'){logDay(T.mins);T.state='done';}
-    else if(b.id==='t-close'){clearInterval(T.iv);T=null;}
+    else if(b.id==='t-short'){logDay(T.mins);T.state='done';say(T.mins<MIN_FULL?'Counted as a short practice.':'Counted for today.');}
+    else if(b.id==='t-close'){clearInterval(T.iv);T=null;V=null;S.tab='today';}
     else return;
     render();return;
   }
-  if(b.dataset.tab){S.tab=b.dataset.tab;}
-  else if(b.dataset.seg){const k=b.dataset.seg;S.plan[k]=Math.max(0,Math.min(90,S.plan[k]+Number(b.dataset.d)));}
-  else if(b.dataset.bowl){pickBowl(b.dataset.bowl);preview(S.bowl);return;} // rings once so the student hears the choice; the tap also unlocks sound
-  else if(b.id==='ring'){preview(S.bowl);return;}
-  else if(b.dataset.mode){S.mode=b.dataset.mode==='single'?'single':'guided';}
-  else if(b.id==='begin'){begin();if(!T)return;}
-  else if(b.id==='log'){logDay(planned());}
-  else if(b.id==='jdl'){downloadJournal();return;}
-  else if(b.id==='next'){nextMorning();S.tab='today';}
-  else if(b.id==='reset'){S=Object.assign(fresh(),{bowl:S.bowl,fast:S.fast,mode:S.mode,every:S.every,vol:S.vol,strikes:S.strikes,startBell:S.startBell});}
+  const d=b.dataset;
+  if(d.close!==undefined){closeSheet();return;}
+  if(d.seg){const k=d.seg;S.plan[k]=Math.max(0,Math.min(90,S.plan[k]+Number(d.d))); // the sheet changes in place; the screen behind it is rebuilt when the sheet closes
+    const o=$('seg-'+k);if(o){o.textContent=S.plan[k]+' min';$('p-total').textContent=total()+' min';$('p-hint').textContent=HINT[kindOf(total())];}save();return;}
+  if(b.id==='next'){nextMorning();S.tab='today';V=null;closeSheet();return;}
+  if(b.id==='reset'){S=Object.assign(fresh(),{bowl:S.bowl,fast:S.fast,mode:S.mode,every:S.every,vol:S.vol,strikes:S.strikes,startBell:S.startBell});V=null;closeSheet();return;}
+  if(d.sheet){openSheet(d.sheet);return;}
+  if(d.bowl){pickBowl(d.bowl);preview(S.bowl);return;} // rings once so the student hears the choice; the tap also unlocks sound
+  if(b.id==='ring'){preview(S.bowl);return;}
+  if(b.id==='jdl'){downloadJournal();return;}
+  if(b.id==='s-num'){swap('s-type','s-num',true);return;}
+  if(b.id==='sank-edit'){swap('sankalpa','sank-edit',true);return;}
+  if(d.tab){S.tab=d.tab;V=null;}
+  else if(d.go){if(d.go==='settings')settingsBack=V;V=d.go;}
+  else if(d.back!==undefined){V=V==='settings'?settingsBack:null;}
+  else if(d.mode){S.mode=d.mode==='single'?'single':'guided';}
+  else if(b.id==='begin'){begin();if(!T)return;V=null;S.tab='today';} // sound is unlocked inside this tap; when the timer closes the student lands on Today
+  else if(b.id==='log'){logDay(planned());V=null;S.tab='today';say('Today is done.');}
   else return;
   render();
 });
-// Selects and tick boxes report on "change" in some older browsers and on "input" in others, so both are listened to.
+// Selects and switches report on "change" in some older browsers and on "input" in others, so both are listened to.
 function field(e){
   const t=e.target,id=t.id,done=e.type==='change';
   if(id==='sankalpa')S.sankalpa=t.value;
-  else if(id==='journal')S.journal[S.day]=t.value;
+  else if(id==='journal'){if(t.value.trim())S.journal[S.cal]={day:S.day,text:t.value};else delete S.journal[S.cal];
+    const s=$('j-saved');if(s){s.textContent='';clearTimeout(jT);jT=setTimeout(()=>{const x=$('j-saved');if(x)x.textContent='Saved';},700);}} // shown once typing pauses
   else if(id==='shared')S.shared=t.checked;
   else if(id==='fast')S.fast=t.checked;
-  else if(id==='s-range'||id==='s-type'){setSingle(t.value,id);if(!done&&id==='s-range')return; // the minutes slider is saved when the finger lifts, not on every step
-    if(done&&id==='s-type')t.value=S.single;} // on leaving the box, tidy what was typed (empty, 0, over 600)
+  else if(id==='s-range'){setSingle(t.value,id);if(!done)return;} // the minutes slider is saved when the finger lifts, not on every step
+  else if(id==='s-type'){setSingle(t.value,id);if(!done)return;}  // tidied and saved on leaving the box
   else if(id==='every')S.every=Number(t.value)||0;
   else if(id==='vol'){ // as in Still: while the thumb is dragged only the number changes; nothing is saved or rung until the finger lifts
-    const v=Math.max(5,Math.min(100,Math.round((Number(t.value)||50)/5)*5));document.getElementById('vol-out').textContent=v+'%';
+    const v=Math.max(5,Math.min(100,Math.round((Number(t.value)||50)/5)*5));$('vol-out').textContent=v+'%';
     if(!done)return;
     S.vol=v;t.value=v;preview(S.bowl,true);} // snaps to the nearest 5, then one short ring at the new level while the ring before it fades away
   else if(id==='strikes')S.strikes=t.value==='3'?3:1;
@@ -511,5 +705,14 @@ function field(e){
   save();
 }
 document.addEventListener('input',field);document.addEventListener('change',field);
+document.addEventListener('focusout',e=>{if(e.target&&(e.target.id==='s-type'||e.target.id==='sankalpa'))leave(e.target);});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&sheet){closeSheet();return;}
+  if(e.key==='Enter'&&e.target&&(e.target.id==='s-type'||e.target.id==='sankalpa'))e.target.blur();
+});
+// When the keyboard opens, the app shrinks to the part of the screen that is still visible, so the journal box stays above the keyboard.
+if(window.visualViewport){const vv=window.visualViewport;vv.addEventListener('resize',()=>{
+  if(Math.abs((vv.scale||1)-1)>.01)return; // pinch zoom is left alone
+  document.documentElement.style.setProperty('--vh',vv.height+'px');window.scrollTo(0,0);});}
 render();
 </script>
