@@ -465,6 +465,14 @@ const vol=()=>Math.max(.05,Math.min(1,(Number(S.vol)||50)/100));
 // That lets an old ring fade away at its old loudness while a new ring starts at the new loudness.
 // Opened by double click (file://) the browser mutes players wired up that way, so there the plain audio.volume is used instead.
 const WA=/^https?:$/.test(location.protocol)&&(window.AudioContext||window.webkitAudioContext);
+// An iPhone mutes Web Audio whenever the switch on its side is set to silent, unless the page counts as a media player.
+// Two things make it one: telling the phone so, where it understands that, and keeping a silent track playing, which is what Still does too.
+let hush=null;
+function mediaOn(){ // must be called inside a tap
+  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+  try{if(!hush){hush=new Audio('sounds/silence.wav');hush.loop=true;hush.preload='auto';}const p=hush.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+}
+function mediaOff(){try{if(hush)hush.pause();}catch(e){}}
 function audioOn(){ // must be called inside a tap
   if(!WA)return;
   try{if(!ac){const c=new WA(),g=c.createGain();g.connect(c.destination);ac=c;gain=g;}
@@ -499,7 +507,7 @@ function fade(a){const k=a.k,stop=()=>{if(a.k!==k)return;try{a.pause();a.current
     if(v<=0){clearInterval(iv);stop();}},FADE/10);}
 // The Om chant is one recording of a single Om, played three times in a row. In a guided practice it follows the opening bell,
 // and at the end it follows one short bell. If the recording cannot be loaded, the timer simply uses the bells as before.
-const BUILD='30 Nov, 3'; // shown in Settings, so it is easy to tell whether a phone has the newest copy
+const BUILD='30 Nov, 4'; // shown in Settings, so it is easy to tell whether a phone has the newest copy
 const OM_MS=68000, OM_BREATH=3000; // room three Oms need with a breath between them, and the length of that breath
 let om=null, omBuf=null, omSrc=null, omLoading=false, omWant=false, omLeft=0, omOK=true, omHeld=false, omGap=0;
 const omWA=()=>!!(ac&&gain);
@@ -521,7 +529,8 @@ function omUnlock(){ // must be called inside a tap, like the bowls
 // When one Om ends there is a breath of silence before the next. After the last closing Om the screen may sleep again.
 function omNext(){if(omLeft<1)return;omLeft--;
   if(omLeft>0){clearTimeout(omGap);omGap=setTimeout(()=>{if(omLeft>0&&!omHeld)omPlay();},OM_BREATH);}
-  else if(T&&T.state==='done')wakeOff();}
+  else if(T&&T.state==='done')wakeOff();
+  else if(!T)mediaOff();}
 function omPlay(){
   if(omWA()){if(!omBuf){omWant=true;return;} // still loading: it starts the moment it is ready
     try{if(ac.state!=='running'){const p=ac.resume();if(p&&p.catch)p.catch(()=>{});}
@@ -562,11 +571,11 @@ function begin(){
   const parts=one?[{name:'Practice',desc:'',ms:S.single*u}]:SEGS.filter(s=>S.plan[s[0]]>0).map(s=>({name:s[1],desc:s[4],ms:S.plan[s[0]]*u}));
   if(!parts.length)return;
   T={u,parts,one,total:parts.reduce((a,p)=>a+p.ms,0),bowl:S.bowl,startAt:Date.now(),pausedAt:null,i:0,state:'run',mins:0,
-    strikes:n,bells:S.startBell?n:0,nextBell:0,every:one?S.every*u:0,rung:0,omAt:0,last:null};
+    strikes:n,bells:S.startBell?(omOn()?1:n):0,nextBell:0,every:one?S.every*u:0,rung:0,omAt:0,last:null};
   if(prev){fade(prev);prev=null;}
-  unlock(T.bowl); // inside the tap, so later bells may play even when the start bell is off
-  if(omOn()){omUnlock(); // the opening Om begins five seconds after the last opening strike, if the first part is long enough to hold it
-    if(parts[0].ms>=OM_MS+8000)T.omAt=Date.now()+(S.startBell?(n-1)*3500+5000:800);}
+  mediaOn();unlock(T.bowl); // inside the tap, so later bells may play even when the start bell is off
+  if(omOn()){omUnlock(); // with Om there is one opening bell, and the Om joins it three seconds later, if the first part is long enough to hold it
+    if(parts[0].ms>=OM_MS+8000)T.omAt=Date.now()+(S.startBell?3000:800);}
   bells(Date.now());wakeOn();T.iv=setInterval(tick,250);
 }
 // Start and closing strikes: each one is due 3.5 s after the one before, so they can never pile up.
@@ -574,11 +583,11 @@ function bells(now){
   if(!T.bells||now<T.nextBell)return;
   T.bells--;T.nextBell=now+3500;const a=T.last=strike(T.bowl);if(T.bells)setTimeout(()=>fade(a),2700);
 }
-function resume(){if(T.omAt)T.omAt+=Date.now()-T.pausedAt;omResume();T.startAt+=Date.now()-T.pausedAt;T.pausedAt=null;T.state='run';wakeOn();clearInterval(T.iv);T.iv=setInterval(tick,250);}
+function resume(){mediaOn();if(T.omAt)T.omAt+=Date.now()-T.pausedAt;omResume();T.startAt+=Date.now()-T.pausedAt;T.pausedAt=null;T.state='run';wakeOn();clearInterval(T.iv);T.iv=setInterval(tick,250);}
 function finish(late){
   T.pausedAt=T.startAt+T.total;T.state='done';T.mins=Math.round(T.total/T.u);logDay(T.mins);
-  const chant=!late&&omOn()&&omReady(); // closing with Om: one short bell, then the three Oms, with the screen kept awake until they end
-  omStop();T.omAt=chant?Date.now()+5000:0;if(!chant)wakeOff();
+  const chant=!late&&omOn()&&omReady(); // closing with Om: one bell, the Om joins it three seconds later, and the screen is kept awake until the third Om ends
+  omStop();T.omAt=chant?Date.now()+3000:0;if(!chant)wakeOff();
   T.bells=late?0:chant?1:T.strikes;T.nextBell=0;say('Practice complete. '+mins(T.mins)+'.');render();tick();
 }
 function endEarly(){
@@ -591,7 +600,7 @@ function endEarly(){
 function tick(){
   if(!T)return;const now=Date.now();bells(now);
   if(T.omAt&&now>=T.omAt&&T.state!=='paused'){const late=now-T.omAt>LATE;T.omAt=0; // an Om that is long overdue is skipped, like a late bell
-    if(!late){if(T.state==='done'&&T.last)fade(T.last);if(!omStart()&&T.state==='done')wakeOff();}else if(T.state==='done')wakeOff();}
+    if(!late){if(!omStart()&&T.state==='done')wakeOff();}else if(T.state==='done')wakeOff();}
   if(T.state==='done'){if(!T.bells&&!T.omAt)clearInterval(T.iv);return;} // nothing left to do once the closing bell has rung and the Om has begun
   if(T.state!=='run')return;
   const el=elapsed();
@@ -749,7 +758,7 @@ document.addEventListener('click',e=>{
     else if(b.id==='t-end')endEarly();
     else if(b.id==='t-keep')resume();
     else if(b.id==='t-short'){logDay(T.mins);T.state='done';say(T.mins<MIN_FULL?'Counted as a short practice.':'Counted for today.');}
-    else if(b.id==='t-close'){clearInterval(T.iv);omStop();wakeOff();T=null;V=null;S.tab='today';}
+    else if(b.id==='t-close'){clearInterval(T.iv);omStop();wakeOff();mediaOff();T=null;V=null;S.tab='today';}
     else return;
     render();return;
   }
@@ -762,7 +771,7 @@ document.addEventListener('click',e=>{
   if(d.sheet){openSheet(d.sheet);return;}
   if(d.bowl){pickBowl(d.bowl);preview(S.bowl);return;} // rings once so the student hears the choice; the tap also unlocks sound
   if(b.id==='ring'){preview(S.bowl);return;}
-  if(b.id==='om-test'){omStop();omUnlock();omStart(1);return;} // one Om, straight from the tap, to check that it can be heard
+  if(b.id==='om-test'){omStop();mediaOn();omUnlock();omStart(1);return;} // one Om, straight from the tap, to check that it can be heard
   if(b.id==='jdl'){downloadJournal();return;}
   if(b.id==='s-num'){swap('s-type','s-num',true);return;}
   if(b.id==='sank-edit'){swap('sankalpa','sank-edit',true);return;}
