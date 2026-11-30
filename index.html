@@ -33,6 +33,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17p
 .foot{flex:none;display:flex;flex-direction:column;padding-top:8px;padding-bottom:max(12px,var(--safe-b))}
 .tabbed .foot{padding-bottom:8px}
 .grow{flex:1 1 0}
+.sp{flex:1 1 0;display:block;min-height:0}
 .vh{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* type */
@@ -105,7 +106,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor
 
 /* Practice */
 .art{display:block;margin:0 auto;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25))}
-.mid>.bigbowl{flex:1000 1 110px;min-height:110px;max-height:210px;width:100%;position:relative;margin-top:8px}
+.mid>.bigbowl{flex:1000 1 90px;min-height:90px;max-height:230px;width:100%;position:relative;margin-top:8px}
 .bigbowl img{position:absolute;inset:0;width:100%;height:100%}
 .bowlrow{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:8px calc(var(--gut) * -1) 0;padding:2px var(--gut);-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .bowlrow::-webkit-scrollbar{display:none}
@@ -117,18 +118,21 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor
 .volrow{display:flex;align-items:center;gap:10px;height:44px;margin-top:4px}
 .volrow input{flex:1;min-width:0;accent-color:var(--muted)}
 .volrow .pct{min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
-.len{margin-top:12px}
+.len{margin-top:4px}
 .numbox{height:68px;display:grid;place-items:center}
 .num{font-size:64px;line-height:68px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:center;min-width:140px}
 #s-type{width:190px;height:68px;padding:0;font-size:64px;line-height:1;font-weight:300;letter-spacing:-.02em;text-align:center;-moz-appearance:textfield;appearance:textfield}
 #s-type::-webkit-outer-spin-button,#s-type::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.ctl{height:52px;display:flex;align-items:center}
-.partsrow{display:grid;grid-template-columns:1fr 20px;column-gap:8px;row-gap:6px;align-items:center;width:100%;text-align:left}
+.ctl{min-height:68px;display:flex;align-items:center}
+.partsrow{display:grid;grid-template-columns:1fr auto;column-gap:12px;row-gap:6px;align-items:center;width:100%;text-align:left;border:1px solid var(--edge);border-radius:14px;padding:10px 12px}
+.partsrow u,.bells u{grid-column:2;grid-row:1 / span 2;font-size:14px;color:var(--ink);text-underline-offset:3px}
+.bells{display:flex;align-items:center;gap:10px;min-height:44px;width:100%;font-size:14px;text-align:left}
+.bells .bl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .pbar{grid-column:1;display:flex;gap:2px;height:4px}
 .pbar i{display:block;height:4px;border-radius:2px;background:var(--muted);min-width:0}
 .pline{grid-column:1;font-size:14px;line-height:1.3;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .partsrow svg{grid-column:2;grid-row:1 / span 2;width:20px;height:20px;color:var(--muted)}
-.hint{min-height:40px;margin-top:4px}
+.hint{margin-top:4px}.hint:empty{display:none}
 .foot .link{align-self:center;margin-top:4px}
 
 /* Journal */
@@ -294,7 +298,7 @@ const $=id=>document.getElementById(id);
 const total=()=>SEGS.reduce((a,s)=>a+S.plan[s[0]],0);
 const planned=()=>S.mode==='single'?S.single:total(); // minutes the student is about to practise
 const kindOf=t=>t>=MIN_FULL?'full':t>=MIN_SHORT?'short':'none';
-const HINT={full:'',short:'Under 30 minutes counts as a short practice. Fine for travel, sick or hard days.',none:'Choose 10 minutes or more.'};
+const HINT={full:'',short:'Under 30 minutes counts as a short practice.',none:'Choose 10 minutes or more.'};
 const bowlOf=id=>BOWLS.find(b=>b[0]===id)||BOWLS[1];
 const art=(id,px,lazy)=>`<img class="art" src="photos/photo_${id}.png" alt="" width="${px}" height="${px}"${lazy?' loading="lazy"':''}>`;
 const phaseOf=d=>PHASES[Math.min(3,Math.floor((d-1)/10))];
@@ -351,17 +355,21 @@ function viewToday(){
    </div>
   </div>`;
 }
+// One plain line saying which bells will ring, so the student can see it and knows where to change it.
+const bellsLine=()=>(S.strikes===3?'Three strikes':'One strike')+(S.startBell?'':', none at start')+(S.mode==='single'&&S.every?', every '+S.every+' min':'');
 const partsLine=()=>SEGS.map(s=>`${s[1]} ${S.plan[s[0]]}`).join(' · ');
 function viewPractice(){
   const one=S.mode==='single', kind=kindOf(planned()), bw=bowlOf(S.bowl), n=SEGS.filter(s=>S.plan[s[0]]>0).length;
   return `<div class="bar44">${backBtn('Today',true)}
    <div class="switch" role="group" aria-label="Way to practise">${[['guided','Guided'],['single','Single timer']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${S.mode===m[0]}">${m[1]}</button>`).join('')}</div>${gearBtn()}</div>
-  <div class="mid fade">
+ <div class="mid fade">
+   <i class="sp"></i>
    <button class="bigbowl" id="ring" aria-label="Ring the ${bw[1]} bowl">${art(bw[0],210)}</button>
    <div class="bowlrow" role="group" aria-label="Choose a bowl">${BOWLS.map(b=>`${b[0]===CRYSTAL?'<i class="div" aria-hidden="true"></i>':''}<button class="tile" data-bowl="${b[0]}" aria-pressed="${S.bowl===b[0]}">${art(b[0],48,true)}<span>${b[1]}</span></button>`).join('')}</div>
    <p class="muted center" id="bowl-detail">${bw[2]}</p>
    <div class="volrow"><label for="vol" class="muted">Volume</label><input type="range" id="vol" min="5" max="100" step="1" value="${S.vol}"><span class="pct muted" id="vol-out">${S.vol}%</span></div>
-   <div class="grow"></div>
+   <button class="bells" data-go="settings" id="go-bells" aria-label="Bells: ${bellsLine()}. Change"><span class="muted">Bells</span><span class="bl">${bellsLine()}</span><u>Change</u></button>
+   <i class="sp"></i>
    <div class="len">${one?`<div class="numbox"><button class="num" id="s-num" aria-describedby="s-unit">${S.single}</button>
       <input type="number" id="s-type" hidden min="1" max="600" step="1" inputmode="numeric" aria-label="Minutes of practice, 1 to 600" value="${S.single}"></div>
      <p class="muted center" id="s-unit">${S.single===1?'minute':'minutes'} · tap to type</p>
@@ -369,8 +377,9 @@ function viewPractice(){
     :`<div class="numbox"><p class="num">${total()}</p></div>
      <p class="muted center">${total()===1?'minute':'minutes'} · ${n} ${n===1?'part':'parts'}</p>
      <div class="ctl"><button class="partsrow" data-sheet="parts" id="open-parts" aria-label="Edit the parts. ${partsLine()}">
-      <span class="pbar">${SEGS.map(s=>`<i style="flex:${S.plan[s[0]]} 1 0"></i>`).join('')}</span><span class="pline">${partsLine()}</span>${ICON.chev}</button></div>`}</div>
+      <span class="pbar">${SEGS.map(s=>`<i style="flex:${S.plan[s[0]]} 1 0"></i>`).join('')}</span><span class="pline">${partsLine()}</span><u>Edit</u></button></div>`}</div>
    <p class="hint muted center" id="hint">${HINT[kind]}</p>
+   <i class="sp"></i>
   </div>
   <div class="foot">${S.done?'<div class="doneblk center"><p class="doneline">Today is done.</p></div>'
    :`<button class="primary" id="begin" ${kind==='none'?'disabled':''}>Begin</button>
