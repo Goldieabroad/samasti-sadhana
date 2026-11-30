@@ -285,7 +285,7 @@ const CRYSTAL='frost', EVERY=[1,2,5,10,15,20,30];
 
 function fresh(){const plan={};SEGS.forEach(s=>plan[s[0]]=s[3]);
   return {tab:'today',day:16,cal:16,extra:0,missRun:0,done:false,shared:false,sankalpa:'',journal:{},plan,msg:'',bowl:'full',fast:false,minutes:{},
-    mode:'guided',single:30,every:0,vol:50,strikes:1,startBell:true,hist:{}};} // mode is guided or single; single and every are minutes; vol is a percentage
+    mode:'guided',single:30,every:0,vol:50,strikes:1,startBell:true,hist:{},om:true};} // mode is guided or single; single and every are minutes; vol is a percentage
 let S=fresh();
 try{const raw=localStorage.getItem('sadhana-proto');if(raw)S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
 if(!BOWLS.some(b=>b[0]===S.bowl))S.bowl='full';
@@ -372,7 +372,7 @@ function viewToday(){
   </div>`;
 }
 // One plain line saying which bells will ring, so the student can see it and knows where to change it.
-const bellsLine=()=>(S.strikes===3?'Three strikes':'One strike')+(S.startBell?'':', none at start')+(S.mode==='single'&&S.every?', every '+S.every+' min':'');
+const bellsLine=()=>(S.strikes===3?'Three strikes':'One strike')+(S.startBell?'':', none at start')+(S.mode==='single'?(S.every?', every '+S.every+' min':''):(S.om?', with Om':''));
 const partsLine=()=>SEGS.map(s=>`${s[1]} ${S.plan[s[0]]}`).join(' · ');
 function viewPractice(){
   const one=S.mode==='single', kind=kindOf(planned()), bw=bowlOf(S.bowl), n=SEGS.filter(s=>S.plan[s[0]]>0).length;
@@ -406,6 +406,7 @@ function viewSettings(){
   <div class="mid">
    <div class="rows mt16">
     <div class="row tall"><label for="strikes">Bells at start and end</label><select id="strikes"><option value="1">One strike</option><option value="3"${S.strikes===3?' selected':''}>Three strikes</option></select></div>
+    <label class="row tall" for="om"><span>Chant Om three times to open and close a guided practice</span><input type="checkbox" class="sw" id="om" ${S.om?'checked':''}></label>
     <label class="row tall" for="startbell"><span>Ring a bell when I begin</span><input type="checkbox" class="sw" id="startbell" ${S.startBell?'checked':''}></label>
     <div class="row tall"><label for="every">Bell during a single timer</label><select id="every"><option value="0">Off</option>${EVERY.map(m=>`<option value="${m}"${S.every===m?' selected':''}>Every ${m} min</option>`).join('')}</select></div>
    </div>
@@ -494,6 +495,28 @@ function fade(a){const k=a.k,stop=()=>{if(a.k!==k)return;try{a.pause();a.current
   const b=a.volume;let v=1;const iv=setInterval(()=>{v-=.1; // opened from a file: step the player's own volume down
     try{if(a.k!==k){clearInterval(iv);return;}a.volume=Math.max(0,b*v);}catch(e){clearInterval(iv);return;}
     if(v<=0){clearInterval(iv);stop();}},FADE/10);}
+// The Om chant is one recording of a single Om, played three times in a row. In a guided practice it follows the opening bell,
+// and at the end it follows one short bell. If the recording cannot be loaded, the timer simply uses the bells as before.
+const OM_MS=62000; // room three Oms need, a little over a minute
+let om=null, omLeft=0, omOK=true, omHeld=false;
+function omUnlock(){ // must be called inside a tap, like the bowls
+  if(om||!omOK)return;
+  const a=new Audio('sounds/om.m4a');a.preload='auto';a.muted=true;
+  if(gain)try{const g=ac.createGain();ac.createMediaElementSource(a).connect(g);g.connect(gain);a.g=g;a.wa=true;}catch(e){}
+  a.addEventListener('error',()=>{omOK=false;omLeft=0;if(om===a)om=null;});
+  a.addEventListener('ended',()=>{try{a.currentTime=0;}catch(e){}
+    if(omLeft>0){omLeft--;if(omLeft>0)omPlay();else if(T&&T.state==='done')wakeOff();}}); // after the last closing Om the screen may sleep again
+  try{const p=a.play();if(p&&p.then)p.then(()=>{if(a.muted){a.pause();a.currentTime=0;a.muted=false;}}).catch(()=>{a.muted=false;});}catch(e){a.muted=false;}
+  om=a;
+}
+function omPlay(){const a=om;if(!a)return;
+  try{a.muted=false;a.volume=a.wa?1:vol();if(a.g){a.g.gain.cancelScheduledValues(ac.currentTime);a.g.gain.setValueAtTime(vol(),ac.currentTime);}
+    if(a.currentTime>0)a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+function omStart(){if(!om||!omOK)return false;omLeft=3;omHeld=false;omPlay();return true;}
+function omStop(){omLeft=0;omHeld=false;if(om)try{om.pause();om.currentTime=0;}catch(e){}}
+function omPause(){if(om&&omLeft>0&&!om.paused){try{om.pause();}catch(e){}omHeld=true;}}
+function omResume(){if(om&&omHeld){omHeld=false;try{const p=om.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
+const omOn=()=>S.om&&S.mode!=='single';
 // One ring for the student to hear a bowl or the volume. The ring before it is faded so taps do not pile up.
 // With short set, the ring is faded after eight seconds, as Still does when the volume is tried.
 function preview(bowl,short){if(prev)fade(prev);const a=prev=strike(bowl),k=a.k;if(short)setTimeout(()=>{if(a.k===k&&!T)fade(a);},8000);}
@@ -517,31 +540,37 @@ function begin(){
   const parts=one?[{name:'Practice',desc:'',ms:S.single*u}]:SEGS.filter(s=>S.plan[s[0]]>0).map(s=>({name:s[1],desc:s[4],ms:S.plan[s[0]]*u}));
   if(!parts.length)return;
   T={u,parts,one,total:parts.reduce((a,p)=>a+p.ms,0),bowl:S.bowl,startAt:Date.now(),pausedAt:null,i:0,state:'run',mins:0,
-    strikes:n,bells:S.startBell?n:0,nextBell:0,every:one?S.every*u:0,rung:0};
+    strikes:n,bells:S.startBell?n:0,nextBell:0,every:one?S.every*u:0,rung:0,omAt:0,last:null};
   if(prev){fade(prev);prev=null;}
   unlock(T.bowl); // inside the tap, so later bells may play even when the start bell is off
+  if(omOn()){omUnlock(); // the opening Om begins five seconds after the last opening strike, if the first part is long enough to hold it
+    if(parts[0].ms>=OM_MS+8000)T.omAt=Date.now()+(S.startBell?(n-1)*3500+5000:800);}
   bells(Date.now());wakeOn();T.iv=setInterval(tick,250);
 }
 // Start and closing strikes: each one is due 3.5 s after the one before, so they can never pile up.
 function bells(now){
   if(!T.bells||now<T.nextBell)return;
-  T.bells--;T.nextBell=now+3500;const a=strike(T.bowl);if(T.bells)setTimeout(()=>fade(a),2700);
+  T.bells--;T.nextBell=now+3500;const a=T.last=strike(T.bowl);if(T.bells)setTimeout(()=>fade(a),2700);
 }
-function resume(){T.startAt+=Date.now()-T.pausedAt;T.pausedAt=null;T.state='run';wakeOn();clearInterval(T.iv);T.iv=setInterval(tick,250);}
+function resume(){if(T.omAt)T.omAt+=Date.now()-T.pausedAt;omResume();T.startAt+=Date.now()-T.pausedAt;T.pausedAt=null;T.state='run';wakeOn();clearInterval(T.iv);T.iv=setInterval(tick,250);}
 function finish(late){
-  T.pausedAt=T.startAt+T.total;T.state='done';T.mins=Math.round(T.total/T.u);logDay(T.mins);wakeOff();
-  T.bells=late?0:T.strikes;T.nextBell=0;say('Practice complete. '+mins(T.mins)+'.');render();tick();
+  T.pausedAt=T.startAt+T.total;T.state='done';T.mins=Math.round(T.total/T.u);logDay(T.mins);
+  const chant=!late&&omOn()&&om&&omOK; // closing with Om: one short bell, then the three Oms, with the screen kept awake until they end
+  omStop();T.omAt=chant?Date.now()+5000:0;if(!chant)wakeOff();
+  T.bells=late?0:chant?1:T.strikes;T.nextBell=0;say('Practice complete. '+mins(T.mins)+'.');render();tick();
 }
 function endEarly(){
   if(!T.pausedAt)T.pausedAt=Date.now();
-  clearInterval(T.iv);wakeOff();T.bells=0;
+  clearInterval(T.iv);wakeOff();T.bells=0;omStop();T.omAt=0;
   T.mins=Math.floor(Math.min(elapsed(),T.total)/T.u); // whole plan minutes practised, paused time left out
   T.state=T.mins>=MIN_SHORT?'ask':'none'; // never logged without asking, so a slip of the finger on End can be undone
   say('Practice ended. You practised for '+mins(T.mins)+'.');
 }
 function tick(){
-  if(!T)return;bells(Date.now());
-  if(T.state==='done'){if(!T.bells)clearInterval(T.iv);return;} // nothing left to do once the closing bells have rung
+  if(!T)return;const now=Date.now();bells(now);
+  if(T.omAt&&now>=T.omAt&&T.state!=='paused'){const late=now-T.omAt>LATE;T.omAt=0; // an Om that is long overdue is skipped, like a late bell
+    if(!late){if(T.state==='done'&&T.last)fade(T.last);if(!omStart()&&T.state==='done')wakeOff();}else if(T.state==='done')wakeOff();}
+  if(T.state==='done'){if(!T.bells&&!T.omAt)clearInterval(T.iv);return;} // nothing left to do once the closing bell has rung and the Om has begun
   if(T.state!=='run')return;
   const el=elapsed();
   if(el>=T.total){finish(el-T.total>LATE);return;}
@@ -622,6 +651,7 @@ function sheetHTML(name){
    <li>A short practice of at least 10 minutes counts on travel, sick or hard days.</li></ul>`,'Close'];
   if(name==='credits')return ['Sound and photo credits',`<div class="credits">
    <p>Sounds: Full, Rich, Clear and Bright are single strikes cut from "Cuencos tibetanos al ser percutidos" by Luis Alvaz (CC BY-SA 4.0). Deep and Light are "Tibetan Singing Bowl hit 11inch" and "Tibetan Singing Bowl hit 4.5inch" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Gentle is "SingingBowl1" by BambooBeast (public domain). All trimmed, faded and filtered to remove background noise.</p>
+   <p>Om chant: "OM AUM MANTRA MALE CHANT Bb" by CarlosCarty (CC BY 4.0), from Freesound. Played three times in a row, with only the file format changed.</p>
    <p>Crystal sounds: Frost is the ring-out of "Quartz crystal singing bowl.wav" by juskiddink (CC BY 4.0). Pure is "CrystalBowl_96Khz24bit.wav" by psuess (CC0). Glow is a single strike from "3_Sacral_Crystal" by AnoukJade (CC BY 4.0). Shimmer is "Aud Pure tone 12&quot; #2.m4a" by Asuriya (CC0). All from Freesound, trimmed, faded and filtered the same way.</p>
    <p>Photographs: Deep and Light, "AVIV TB 0010" and "AVIV TB 0008" by Wikimedia Commons user <bdi lang="he">דג בלי מלח</bdi> (CC BY-SA 4.0). Full, "Singing bowl samye ling" by secretlondon123 (CC BY-SA 2.0). Rich, "Nepal singing bowl" by PLBechly (CC BY-SA 4.0). Clear, "Tibetan bowl 14 cm" by Praewjarat (CC0). Bright, "Singing Bowl from Nepal" by Serg Childed (CC BY-SA 4.0). Gentle, "Klangschale mit Klöppel" by Simon A. Eugster (CC BY-SA 3.0). Frost, "Gefrostete Kristallklangschale by GilaBenz" by DieKlangschale (CC BY-SA 3.0, Wikimedia Commons). Pure, Glow and Shimmer, "kristall-klangschale-crystal-singing-bowl" product photographs by DAN MOI (CC BY-SA 2.0, Flickr). All cut out from their backgrounds and resized.</p>
    <p>The Tibetan bowls come from Wikimedia Commons and the crystal bowls from Freesound, Wikimedia Commons and Flickr. The photographs illustrate each sound and are not necessarily the bowl that was recorded.</p></div>`,'Close'];
@@ -693,11 +723,11 @@ document.addEventListener('click',e=>{
   if(e.target.id==='sheet-bg'){closeSheet();return;}
   const b=e.target.closest('button');if(!b)return;
   if(T){
-    if(b.id==='t-pause'){if(T.state==='run'){T.pausedAt=Date.now();T.state='paused';wakeOff();}else resume();}
+    if(b.id==='t-pause'){if(T.state==='run'){T.pausedAt=Date.now();T.state='paused';wakeOff();omPause();}else resume();}
     else if(b.id==='t-end')endEarly();
     else if(b.id==='t-keep')resume();
     else if(b.id==='t-short'){logDay(T.mins);T.state='done';say(T.mins<MIN_FULL?'Counted as a short practice.':'Counted for today.');}
-    else if(b.id==='t-close'){clearInterval(T.iv);T=null;V=null;S.tab='today';}
+    else if(b.id==='t-close'){clearInterval(T.iv);omStop();wakeOff();T=null;V=null;S.tab='today';}
     else return;
     render();return;
   }
@@ -706,7 +736,7 @@ document.addEventListener('click',e=>{
   if(d.seg){const k=d.seg;S.plan[k]=Math.max(0,Math.min(90,S.plan[k]+Number(d.d))); // the sheet changes in place; the screen behind it is rebuilt when the sheet closes
     const o=$('seg-'+k);if(o){o.textContent=S.plan[k]+' min';$('p-total').textContent=total()+' min';$('p-hint').textContent=HINT[kindOf(total())];}save();return;}
   if(b.id==='next'){nextMorning();S.tab='today';V=null;closeSheet();return;}
-  if(b.id==='reset'){S=Object.assign(fresh(),{bowl:S.bowl,fast:S.fast,mode:S.mode,every:S.every,vol:S.vol,strikes:S.strikes,startBell:S.startBell});V=null;closeSheet();return;}
+  if(b.id==='reset'){S=Object.assign(fresh(),{bowl:S.bowl,fast:S.fast,mode:S.mode,every:S.every,vol:S.vol,strikes:S.strikes,startBell:S.startBell,om:S.om});V=null;closeSheet();return;}
   if(d.sheet){openSheet(d.sheet);return;}
   if(d.bowl){pickBowl(d.bowl);preview(S.bowl);return;} // rings once so the student hears the choice; the tap also unlocks sound
   if(b.id==='ring'){preview(S.bowl);return;}
@@ -740,6 +770,7 @@ function field(e){
     S.vol=v;t.value=v;preview(S.bowl,true);} // snaps to the nearest 5, then one short ring at the new level while the ring before it fades away
   else if(id==='strikes')S.strikes=t.value==='3'?3:1;
   else if(id==='startbell')S.startBell=t.checked;
+  else if(id==='om')S.om=t.checked;
   else return;
   save();
 }
